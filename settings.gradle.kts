@@ -17,3 +17,5 @@ rootProject.name = "Masar"
 
 include(":core:model")
 include(":core:tracking")
+include(":core:designsystem")
+include(":core:data")

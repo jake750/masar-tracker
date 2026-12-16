@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="unit_km">كم</string>
+    <string name="unit_mi">ميل</string>
+    <string name="unit_pace_km">/كم</string>
+    <string name="unit_pace_mi">/ميل</string>
+    <string name="unit_kmh">كم/س</string>
+    <string name="unit_mph">ميل/س</string>
+    <string name="unit_m">م</string>
+    <string name="unit_ft">قدم</string>
+    <string name="unit_bpm">ن/د</string>
+    <string name="unit_kcal">سعرة</string>
+    <string name="unit_h">س</string>
+    <string name="unit_min">د</string>
+    <string name="metric_distance">المسافة</string>
+    <string name="metric_pace">الإيقاع</string>
+    <string name="metric_avg_pace">متوسط الإيقاع</string>
+    <string name="metric_speed">السرعة</string>
+    <string name="metric_avg_speed">متوسط السرعة</string>
+    <string name="metric_time">الوقت</string>
+    <string name="metric_moving_time">وقت الحركة</string>
+    <string name="metric_elevation">الارتفاع</string>
+    <string name="metric_heart_rate">نبض القلب</string>
+    <string name="metric_calories">السعرات</string>
+    <string name="sport_run">جري</string>
+    <string name="sport_ride">دراجة</string>
+    <string name="sport_walk">مشي</string>
+    <string name="gps_none">جارٍ البحث عن GPS</string>
+    <string name="gps_weak">إشارة GPS ضعيفة</string>
+    <string name="gps_fair">إشارة GPS مقبولة</string>
+    <string name="gps_strong">GPS جاهز</string>
+    <string name="hold_to_finish">اضغط مطوّلًا للإنهاء</string>
+    <string name="chart_selected">%1$s · %2$s</string>
+</resources>

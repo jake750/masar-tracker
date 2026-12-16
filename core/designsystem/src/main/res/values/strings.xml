@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="unit_km">km</string>
+    <string name="unit_mi">mi</string>
+    <string name="unit_pace_km">/km</string>
+    <string name="unit_pace_mi">/mi</string>
+    <string name="unit_kmh">km/h</string>
+    <string name="unit_mph">mph</string>
+    <string name="unit_m">m</string>
+    <string name="unit_ft">ft</string>
+    <string name="unit_bpm">bpm</string>
+    <string name="unit_kcal">kcal</string>
+    <string name="unit_h">h</string>
+    <string name="unit_min">m</string>
+    <string name="metric_distance">Distance</string>
+    <string name="metric_pace">Pace</string>
+    <string name="metric_avg_pace">Avg pace</string>
+    <string name="metric_speed">Speed</string>
+    <string name="metric_avg_speed">Avg speed</string>
+    <string name="metric_time">Time</string>
+    <string name="metric_moving_time">Moving time</string>
+    <string name="metric_elevation">Elevation</string>
+    <string name="metric_heart_rate">Heart rate</string>
+    <string name="metric_calories">Calories</string>
+    <string name="sport_run">Run</string>
+    <string name="sport_ride">Ride</string>
+    <string name="sport_walk">Walk</string>
+    <string name="gps_none">Searching GPS</string>
+    <string name="gps_weak">Weak GPS</string>
+    <string name="gps_fair">GPS fair</string>
+    <string name="gps_strong">GPS ready</string>
+    <string name="hold_to_finish">Hold to finish</string>
+    <string name="chart_selected">%1$s · %2$s</string>
+</resources>
