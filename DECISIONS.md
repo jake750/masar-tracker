@@ -57,3 +57,9 @@ Built autonomously; each choice below was made without a check-in, so the reason
 ## Release
 - CI on GitHub Actions: unit tests, then signed release APKs for phone and Wear. The keystore lives only in repository secrets (base64), never in the repo. Without secrets CI falls back to debug signing so forks still build.
 - Private repository; nothing published to any store.
+
+## Found on the emulator (2026-12-17)
+- **Time never runs backwards in the engine.** A restored session starts with an empty Kalman filter, so the filter's own out-of-order check had nothing to compare with. A sped-up simulation restarted its clock behind the checkpoint and rewound moving time (a "fastest 1 km in 0:00" record appeared). The engine now refuses any fix not newer than its last committed point, and the simulator resumes from the checkpoint time. Real GPS can deliver late batched fixes too, so the guard stays for both.
+- **Numbers are laid out LTR with Western digits in Arabic.** Rolling digits sit in their own LTR row, and string templates take `%s` with Kotlin-formatted numbers, so "5.05" never flips or switches digit sets between screens.
+- **Rolling numbers are clipped and short (220 ms, no overshoot).** At a glance a number must never show two values at once; the bouncy overshoot stays on buttons and sheets.
+- **String keys are unique per module.** Android merges resources by name, so two modules both defining `empty_title` silently showed the wrong text on one screen.
