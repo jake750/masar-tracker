@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="challenges_title">التحديات</string>
+    <string name="challenges_subtitle">أهداف أسبوعية ودّية مع أصدقائك. دون حسابات: شارك رابطًا، يضغطه صديقك، وتقارنان.</string>
+    <string name="new_challenge">تحدٍّ جديد</string>
+    <string name="paste_link">لصق رابط</string>
+    <string name="invite">دعوة</string>
+    <string name="send_progress">أرسل تقدّمي</string>
+    <string name="delete">حذف</string>
+    <string name="days_left">بقي %1$d أيام</string>
+    <string name="last_day">اليوم الأخير</string>
+    <string name="ended">انتهى</string>
+    <string name="you">أنت</string>
+    <string name="target">الهدف %1$s</string>
+    <string name="empty_title">معًا أفضل</string>
+    <string name="empty_body">ابدأ تحديًا أسبوعيًا، أرسل الرابط لصديق، وانظر من يصل أولًا.</string>
+    <string name="create">إنشاء</string>
+    <string name="cancel">إلغاء</string>
+    <string name="title_hint">سمِّه</string>
+    <string name="default_title">تحدّي الأسبوع</string>
+    <string name="metric">المقياس</string>
+    <string name="metric_distance">المسافة</string>
+    <string name="metric_time">الوقت</string>
+    <string name="metric_elevation">الصعود</string>
+    <string name="metric_count">الأنشطة</string>
+    <string name="goal">الهدف</string>
+    <string name="any_sport">أي رياضة</string>
+    <string name="your_name">اسمك</string>
+    <string name="your_name_body">يراه أصدقاؤك في الترتيب.</string>
+    <string name="save">حفظ</string>
+    <string name="joined">انضممت إلى «%1$s»</string>
+    <string name="progress_from">حُدّث تقدّم %1$s</string>
+    <string name="unknown_challenge">افتح رابط الدعوة أولًا، ثم رابط التقدّم.</string>
+    <string name="invalid_link">هذا لا يبدو رابطًا من «مسار».</string>
+    <string name="invite_message">انضم إلى تحدّيّ على «مسار» «%1$s»: %2$s</string>
+    <string name="progress_message">تقدّمي في «%1$s»: %2$s</string>
+    <string name="count_unit">نشاط</string>
+</resources>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_title">Every route\ntells a story</string>
+    <string name="welcome_body">Record runs, rides and walks with your phone in your pocket. Masar keeps the maths honest and the screen out of your way.</string>
+    <string name="feature_1_title">Pocket-proof recording</string>
+    <string name="feature_1_body">Screen off, GPS smoothed, auto-pause at lights, and it survives the phone killing apps.</string>
+    <string name="feature_2_title">Splits, charts, bests</string>
+    <string name="feature_2_body">Pace-coloured maps, elevation, heart rate, and personal records found inside every run.</string>
+    <string name="feature_3_title">Watch and Health Connect</string>
+    <string name="feature_3_body">Start from your Wear OS watch, see live stats on your wrist, sync workouts to Health Connect.</string>
+    <string name="setup_title">Make it yours</string>
+    <string name="setup_name">Your name (optional)</string>
+    <string name="setup_units">Units</string>
+    <string name="metric">Kilometres</string>
+    <string name="imperial">Miles</string>
+    <string name="setup_goal">Weekly goal</string>
+    <string name="next">Next</string>
+    <string name="get_started">Get started</string>
+    <string name="skip">Skip</string>
+    <string name="done">Let\'s go</string>
+    <string name="page_of">Page %1$d of %2$d</string>
+</resources>

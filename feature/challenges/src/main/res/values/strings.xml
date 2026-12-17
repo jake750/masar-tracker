@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="challenges_title">Challenges</string>
+    <string name="challenges_subtitle">Friendly weekly goals with friends. No accounts: share a link, they tap it, you compare.</string>
+    <string name="new_challenge">New challenge</string>
+    <string name="paste_link">Paste a link</string>
+    <string name="invite">Invite</string>
+    <string name="send_progress">Send my progress</string>
+    <string name="delete">Delete</string>
+    <string name="days_left">%1$d days left</string>
+    <string name="last_day">Last day</string>
+    <string name="ended">Ended</string>
+    <string name="you">You</string>
+    <string name="target">Target %1$s</string>
+    <string name="empty_title">Better together</string>
+    <string name="empty_body">Start a weekly challenge, send the link to a friend, and see who gets there first.</string>
+    <string name="create">Create</string>
+    <string name="cancel">Cancel</string>
+    <string name="title_hint">Name it</string>
+    <string name="default_title">Weekly challenge</string>
+    <string name="metric">Measure</string>
+    <string name="metric_distance">Distance</string>
+    <string name="metric_time">Time</string>
+    <string name="metric_elevation">Climb</string>
+    <string name="metric_count">Activities</string>
+    <string name="goal">Goal</string>
+    <string name="any_sport">Any sport</string>
+    <string name="your_name">Your name</string>
+    <string name="your_name_body">Friends see this on the leaderboard.</string>
+    <string name="save">Save</string>
+    <string name="joined">Joined “%1$s”</string>
+    <string name="progress_from">Updated %1$s\'s progress</string>
+    <string name="unknown_challenge">Open the invite first, then the progress link.</string>
+    <string name="invalid_link">That doesn\'t look like a Masar link.</string>
+    <string name="invite_message">Join my Masar challenge “%1$s”: %2$s</string>
+    <string name="progress_message">My progress in “%1$s”: %2$s</string>
+    <string name="count_unit">act.</string>
+</resources>
