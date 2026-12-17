@@ -41,6 +41,14 @@ class PermissionFlowTest {
     }
 
     @Test
+    fun approximateLocationOnly_explainsWhyPreciseIsNeeded() {
+        // Review fix 23: Android 12+ lets people pick "Approximate"; say why that is not enough.
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        compose.setContent { MasarTheme { PermissionFlow(onComplete = {}) } }
+        compose.onNodeWithText("Turn on precise location").assertIsDisplayed()
+    }
+
+    @Test
     fun everythingGranted_completesWithoutShowingACard() {
         shadowOf(app).grantPermissions(
             Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION,
