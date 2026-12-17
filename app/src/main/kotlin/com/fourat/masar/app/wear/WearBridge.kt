@@ -26,6 +26,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import com.fourat.masar.core.data.repo.SettingsRepository
+import com.fourat.masar.core.model.UnitSystem
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -45,6 +48,7 @@ internal val wearJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 class WearPublisher @Inject constructor(
     @ApplicationContext private val context: Context,
     private val bus: LiveSessionBus,
+    private val settings: SettingsRepository,
     @AppScope private val scope: CoroutineScope,
 ) {
     private var job: Job? = null
@@ -52,16 +56,19 @@ class WearPublisher @Inject constructor(
     fun start() {
         if (job != null) return
         job = scope.launch {
-            bus.state
-                .map { it.copy(splits = emptyList(), elapsedMs = it.elapsedMs / 1000 * 1000, movingTimeMs = it.movingTimeMs / 1000 * 1000) }
+            combine(
+                bus.state.map { it.copy(splits = emptyList(), elapsedMs = it.elapsedMs / 1000 * 1000, movingTimeMs = it.movingTimeMs / 1000 * 1000) },
+                settings.settings.map { it.units },
+            ) { s, u -> s to u }
                 .distinctUntilChanged()
-                .collectLatest { publish(it) }
+                .collectLatest { (s, u) -> publish(s, u) }
         }
     }
 
-    private suspend fun publish(session: LiveSession) {
+    private suspend fun publish(session: LiveSession, units: UnitSystem) {
         runCatching {
             val request = PutDataMapRequest.create(WearProtocol.PATH_LIVE).apply {
+                dataMap.putString("units", units.name)
                 dataMap.putString(WearProtocol.KEY_PAYLOAD, wearJson.encodeToString(LiveSession.serializer(), session))
                 dataMap.putLong("t", System.currentTimeMillis())
             }.asPutDataRequest().setUrgent()

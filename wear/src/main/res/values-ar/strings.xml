@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">مسار</string>
+    <string name="start">ابدأ</string>
+    <string name="pause">إيقاف مؤقت</string>
+    <string name="resume">استئناف</string>
+    <string name="finish">إنهاء</string>
+    <string name="tap_again">اضغط مجددًا للإنهاء</string>
+    <string name="paused">متوقف</string>
+    <string name="run">جري</string>
+    <string name="ride">دراجة</string>
+    <string name="walk">مشي</string>
+    <string name="km">كم</string>
+    <string name="mi">ميل</string>
+    <string name="no_phone">الهاتف غير متصل</string>
+    <string name="records_on_phone">الـGPS من هاتفك</string>
+    <string name="starting_on_phone">يبدأ على الهاتف…</string>
+    <string name="recording">يسجّل</string>
+    <string name="channel_workout">التمرين</string>
+</resources>

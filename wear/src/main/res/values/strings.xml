@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Masar</string>
+    <string name="start">Start</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="finish">Finish</string>
+    <string name="tap_again">Tap again to finish</string>
+    <string name="paused">Paused</string>
+    <string name="run">Run</string>
+    <string name="ride">Ride</string>
+    <string name="walk">Walk</string>
+    <string name="km">km</string>
+    <string name="mi">mi</string>
+    <string name="no_phone">Phone not reachable</string>
+    <string name="records_on_phone">GPS from your phone</string>
+    <string name="starting_on_phone">Starting on phone…</string>
+    <string name="recording">Recording</string>
+    <string name="channel_workout">Workout</string>
+</resources>

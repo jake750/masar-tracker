@@ -22,8 +22,8 @@ android {
         applicationId = "com.fourat.masar"
         minSdk = 26
         targetSdk = 36
-        versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
-        versionName = System.getenv("VERSION_NAME") ?: "1.0.0"
+        versionCode = providers.gradleProperty("masar.versionCode").get().toInt()
+        versionName = providers.gradleProperty("masar.versionName").get()
         testInstrumentationRunner = "com.fourat.masar.app.HiltTestRunner"
     }
 

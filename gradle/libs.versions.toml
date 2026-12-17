@@ -33,6 +33,7 @@ robolectric = "4.16"
 turbine = "1.2.1"
 appcompat = "1.7.1"
 profileinstaller = "1.4.1"
+guava = "33.4.8-android"
 playServicesCoroutines = "1.10.2"
 
 [libraries]
@@ -85,6 +86,7 @@ wear-compose-foundation = { module = "androidx.wear.compose:compose-foundation",
 wear-compose-navigation = { module = "androidx.wear.compose:compose-navigation", version.ref = "wearCompose" }
 wear-ongoing = { module = "androidx.wear:wear-ongoing", version.ref = "wearOngoing" }
 health-services = { module = "androidx.health:health-services-client", version.ref = "healthServices" }
+guava = { module = "com.google.guava:guava", version.ref = "guava" }
 junit = { module = "junit:junit", version.ref = "junit" }
 truth = { module = "com.google.truth:truth", version.ref = "truth" }
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
