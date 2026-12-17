@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="greeting_morning">صباح الخير</string>
+    <string name="greeting_afternoon">طاب يومك</string>
+    <string name="greeting_evening">مساء الخير</string>
+    <string name="greeting_named">%1$s يا %2$s</string>
+    <string name="this_week">هذا الأسبوع</string>
+    <string name="weekly_goal">الهدف الأسبوعي</string>
+    <string name="goal_of">من %1$s %2$s</string>
+    <string name="goal_left">بقي %1$s %2$s</string>
+    <string name="goal_done">بلغت هدفك. كل ما يزيد مكسب.</string>
+    <string name="goal_edit">تغيير الهدف الأسبوعي</string>
+    <string name="goal_dialog_title">هدف المسافة الأسبوعي</string>
+    <string name="start_run_cta">ابدأ %1$s</string>
+    <string name="last_activity">الأحدث</string>
+    <string name="see_all">عرض الكل</string>
+    <string name="activities_count">%1$d نشاط</string>
+    <string name="moving_time">وقت الحركة</string>
+    <string name="settings">الإعدادات</string>
+    <string name="progress_title">التقدّم</string>
+    <string name="period_week">أسبوع</string>
+    <string name="period_month">شهر</string>
+    <string name="period_year">سنة</string>
+    <string name="totals">الإجمالي</string>
+    <string name="distance_per_day">المسافة في كل يوم</string>
+    <string name="distance_per_week">المسافة في كل أسبوع</string>
+    <string name="distance_per_month">المسافة في كل شهر</string>
+    <string name="records">الأرقام الشخصية</string>
+    <string name="no_records">تظهر أرقامك بعد أول نشاط: 1 كم، 5 كم، 10 كم، أطول جري وغيرها.</string>
+    <string name="chart_bars_desc">مخطط أعمدة للمسافة في كل فترة، المجموع %1$s %2$s</string>
+    <string name="vs_last">%1$s مقارنة بـ%2$s السابق</string>
+    <string name="streak">%1$d أسابيع متتالية</string>
+    <string name="empty_home_title">جهّز حذاءك</string>
+    <string name="empty_home_body">سجّل نشاطك الأول وستمتلئ هذه الصفحة بأسبوعك وهدفك وأفضل أرقامك.</string>
+    <string name="cancel">إلغاء</string>
+    <string name="save">حفظ</string>
+</resources>
