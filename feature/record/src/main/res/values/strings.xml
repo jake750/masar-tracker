@@ -20,7 +20,7 @@
     <string name="record_auto_pause_off">Auto-pause off</string>
     <string name="record_cadence">Cadence</string>
     <string name="record_spm">spm</string>
-    <string name="record_split_title">%1$s %2$d</string>
+    <string name="record_split_title">%1$s %2$s</string>
     <string name="record_split_unit_km">Kilometre</string>
     <string name="record_split_unit_mi">Mile</string>
     <string name="record_too_short_title">That was a short one</string>
@@ -56,6 +56,6 @@
     <string name="notif_watch_start_title">Start from your watch?</string>
     <string name="notif_watch_start_body">Tap to start recording on your phone.</string>
 
-    <string name="announce_split">%1$s %2$d. Pace %3$d minutes %4$d seconds.</string>
-    <string name="announce_split_speed">%1$s %2$d. %3$s per hour.</string>
+    <string name="announce_split">%1$s %2$s. Pace %3$s minutes %4$s seconds.</string>
+    <string name="announce_split_speed">%1$s %2$s. %3$s per hour.</string>
 </resources>

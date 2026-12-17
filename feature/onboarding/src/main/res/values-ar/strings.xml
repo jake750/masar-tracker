@@ -11,12 +11,12 @@
     <string name="setup_title">اجعله لك</string>
     <string name="setup_name">اسمك (اختياري)</string>
     <string name="setup_units">الوحدات</string>
-    <string name="metric">كيلومترات</string>
-    <string name="imperial">أميال</string>
+    <string name="ob_metric">كيلومترات</string>
+    <string name="ob_imperial">أميال</string>
     <string name="setup_goal">الهدف الأسبوعي</string>
     <string name="next">التالي</string>
     <string name="get_started">لنبدأ</string>
     <string name="skip">تخطٍّ</string>
     <string name="done">هيا</string>
-    <string name="page_of">الصفحة %1$d من %2$d</string>
+    <string name="page_of">الصفحة %1$s من %2$s</string>
 </resources>

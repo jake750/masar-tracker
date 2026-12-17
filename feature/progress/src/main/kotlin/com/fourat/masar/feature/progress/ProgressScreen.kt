@@ -236,7 +236,7 @@ private fun TotalsCard(s: ProgressState) {
         Row(Modifier.fillMaxWidth()) {
             MetricBlock(stringResource(DsR.string.metric_moving_time), Formatters.durationShort(s.current.sumOf { it.movingTimeMs }, stringResource(DsR.string.unit_h), stringResource(DsR.string.unit_min)), null, Modifier.weight(1f), valueStyle = MasarTheme.type.metricM)
             MetricBlock(stringResource(DsR.string.metric_elevation), "+" + Formatters.elevation(s.current.sumOf { it.elevationGain }, units), elevationUnit(), Modifier.weight(1f), valueStyle = MasarTheme.type.metricM, accent = c.elevation)
-            MetricBlock(stringResource(R.string.activities_count, s.current.size).substringAfter(' '), s.current.size.toString(), null, Modifier.weight(1f), valueStyle = MasarTheme.type.metricM)
+            MetricBlock(stringResource(R.string.activities_label), s.current.size.toString(), null, Modifier.weight(1f), valueStyle = MasarTheme.type.metricM)
         }
     }
 }

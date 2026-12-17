@@ -173,7 +173,10 @@ class TrackingService : LifecycleService() {
         settings = settingsRepo.current()
         simulated = saved.simulated
         engine = TrackingEngine.restore(saved.state)
-        source = if (simulated) SimulatedLocationSource(saved.state.sport, 1.0, saved.state.distance) else fused
+        source = if (simulated) {
+            val resumeAt = maxOf(saved.updatedAtMs, saved.state.lastCommitted?.timeMs ?: 0L) + 1_000
+            SimulatedLocationSource(saved.state.sport, 1.0, saved.state.distance, resumeAt)
+        } else fused
         NotificationManagerCompat.from(this).cancel(TrackingNotifications.ID_ALERT)
         begin()
     }
@@ -207,7 +210,10 @@ class TrackingService : LifecycleService() {
             val base = when (e.sport) { Sport.RUN -> 168; Sport.WALK -> 108; Sport.RIDE -> return }
             e.onCadence(if (e.state.status == SessionStatus.RECORDING) base + (tick % 7) - 3 else 0)
             if (e.sport == Sport.RUN && e.state.status == SessionStatus.RECORDING) {
-                e.onHeartRate(148 + (e.state.distance / 400).toInt().coerceAtMost(20) + (tick % 5) - 2)
+                // Plausible demo heart rate: warms up over the first ~2 km, drifts with the terrain.
+                val d = e.state.distance
+                val warm = 1 - kotlin.math.exp(-d / 1200.0)
+                e.onHeartRate((134 + 22 * warm + 4 * kotlin.math.sin(d / 260.0) + (tick * 7919 % 3) - 1).toInt())
             }
         } else {
             cadence.cadence()?.let(e::onCadence)

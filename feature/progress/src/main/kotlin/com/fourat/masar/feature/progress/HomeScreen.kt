@@ -216,7 +216,7 @@ private fun GoalCard(s: HomeState, units: UnitSystem, modifier: Modifier, onEdit
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     MiniStat(Formatters.durationShort(s.weekMovingMs, stringResource(com.fourat.masar.core.designsystem.R.string.unit_h), stringResource(com.fourat.masar.core.designsystem.R.string.unit_min)), stringResource(R.string.moving_time))
-                    MiniStat(s.weekCount.toString(), stringResource(R.string.activities_count, s.weekCount).substringAfter(' '))
+                    MiniStat(s.weekCount.toString(), stringResource(R.string.activities_label))
                 }
             }
         }

@@ -2,7 +2,10 @@
 <resources>
     <string name="activities_title">Activities</string>
     <string name="filter_all">All</string>
-    <string name="month_summary">%1$d activities · %2$s %3$s</string>
+    <plurals name="month_summary">
+        <item quantity="one">%1$s activity · %2$s %3$s</item>
+        <item quantity="other">%1$s activities · %2$s %3$s</item>
+    </plurals>
     <string name="empty_title">Your first route is waiting</string>
     <string name="empty_body">Every run, ride and walk you record shows up here with its map, splits and charts.</string>
     <string name="empty_filtered_title">Nothing here yet</string>
@@ -28,14 +31,14 @@
     <string name="cadence">Cadence</string>
     <string name="spm">spm</string>
     <string name="new_record">New personal best</string>
-    <string name="records_count">%1$d new personal bests</string>
+    <string name="records_count">%1$s new personal bests</string>
     <string name="hc_synced">Saved to Health Connect</string>
     <string name="hc_hr_borrowed">Heart rate from Health Connect</string>
     <string name="simulated_badge">Simulated</string>
     <string name="watch_badge">Recorded on watch</string>
     <string name="chart_elevation_desc">Elevation profile from %1$s to %2$s %3$s</string>
     <string name="chart_pace_desc">Pace over distance, fastest %1$s</string>
-    <string name="chart_hr_desc">Heart rate between %1$d and %2$d bpm</string>
+    <string name="chart_hr_desc">Heart rate between %1$s and %2$s bpm</string>
     <string name="fastest">Fastest</string>
     <string name="no_route">No GPS route for this activity</string>
     <string name="record_run_1k">Fastest 1 km</string>

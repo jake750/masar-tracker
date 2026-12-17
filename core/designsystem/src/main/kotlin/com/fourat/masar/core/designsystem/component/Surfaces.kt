@@ -1,6 +1,12 @@
 package com.fourat.masar.core.designsystem.component
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.SizeTransform
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -92,21 +98,28 @@ fun MasarCard(
 @Composable
 fun RollingNumber(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
     val reduced = LocalReducedMotion.current
+    // Numbers read left to right in Arabic too: lay the digit slots out LTR so "5.05" never flips.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Row(modifier.clearAndSetSemantics { contentDescription = text }) {
         text.forEachIndexed { i, ch ->
             AnimatedContent(
                 targetState = ch,
+                // Each digit rolls inside its own slot: clipped, short and without overshoot,
+                // because a number you read at a glance must never show two values at once.
+                modifier = Modifier.clipToBounds(),
                 transitionSpec = {
                     if (reduced || !initialState.isDigit() || !targetState.isDigit()) {
-                        ContentTransform(fadeIn(MasarMotion.gentle()), fadeOut(MasarMotion.gentle()))
+                        ContentTransform(fadeIn(tween(120)), fadeOut(tween(90)), sizeTransform = SizeTransform(clip = true))
                     } else {
-                        (slideInVertically(MasarMotion.bounceOffset) { it / 2 } + fadeIn(MasarMotion.gentle()))
-                            .togetherWith(slideOutVertically(MasarMotion.bounceOffset) { -it / 2 } + fadeOut(MasarMotion.gentle()))
+                        (slideInVertically(tween(220, easing = MasarMotion.EmphasizedDecel)) { it } + fadeIn(tween(160)))
+                            .togetherWith(slideOutVertically(tween(180, easing = MasarMotion.EmphasizedDecel)) { -it } + fadeOut(tween(120)))
+                            .using(SizeTransform(clip = true))
                     }
                 },
                 label = "digit$i",
             ) { c -> Text(c.toString(), style = style, color = color) }
         }
+    }
     }
 }
 

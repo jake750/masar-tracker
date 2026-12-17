@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -141,7 +142,7 @@ fun ActivitiesScreen(onOpen: (Long) -> Unit, onStart: () -> Unit, contentPadding
                         style = MaterialTheme.typography.titleMedium, color = c.onBackground, modifier = Modifier.weight(1f),
                     )
                     Text(
-                        stringResource(R.string.month_summary, group.workouts.size, Formatters.distance(group.distance, units), distanceUnit()),
+                        pluralStringResource(R.plurals.month_summary, group.workouts.size, group.workouts.size, Formatters.distance(group.distance, units), distanceUnit()),
                         style = MaterialTheme.typography.labelMedium, color = c.onSurfaceMuted,
                     )
                 }

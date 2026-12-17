@@ -86,9 +86,11 @@ class SimulatedLocationSource(
     sport: Sport,
     private val speedFactor: Double = 1.0,
     fromDistance: Double = 0.0,
+    /** Where the virtual clock starts. A restored sped-up session passes its checkpoint time, which can be ahead of the wall clock. */
+    virtualStartMs: Long = System.currentTimeMillis(),
 ) : LocationSource {
     private val wallStart = System.currentTimeMillis()
-    private val virtualStart = wallStart
+    private val virtualStart = maxOf(wallStart, virtualStartMs)
     private val iterator = RouteSimulator(sport = sport, laps = if (sport == Sport.RIDE) 3.0 else 1.2)
         .samples(virtualStart + 1_500, 1_000, fromDistance).iterator()
 

@@ -207,7 +207,7 @@ fun ChallengesScreen(contentPadding: PaddingValues, pendingLink: String? = null,
             if (s.loaded && s.challenges.isEmpty()) {
                 item {
                     EmptyState(
-                        stringResource(R.string.empty_title), stringResource(R.string.empty_body), Modifier.fillMaxWidth().padding(top = 24.dp),
+                        stringResource(R.string.ch_empty_title), stringResource(R.string.ch_empty_body), Modifier.fillMaxWidth().padding(top = 24.dp),
                         art = {
                             Box(Modifier.size(120.dp).clip(CircleShape).background(c.surfaceRaised), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Rounded.Groups, null, tint = c.accentInk, modifier = Modifier.size(56.dp))
@@ -251,7 +251,7 @@ private fun ChallengeCard(ch: Challenge, modifier: Modifier, onInvite: () -> Uni
                         Spacer(Modifier.width(4.dp))
                     }
                     Text(
-                        stringResource(R.string.target, metricValue(ch.metric, ch.target, units)) + " · " + when {
+                        stringResource(R.string.target, metricValue(ch.metric, ch.target, units, round = true)) + " · " + when {
                             now >= ch.weekEndMs -> stringResource(R.string.ended)
                             daysLeft <= 0 -> stringResource(R.string.last_day)
                             else -> stringResource(R.string.days_left, daysLeft)
@@ -293,8 +293,10 @@ private fun ChallengeCard(ch: Challenge, modifier: Modifier, onInvite: () -> Uni
 }
 
 @Composable
-private fun metricValue(metric: ChallengeMetric, value: Double, units: UnitSystem): String = when (metric) {
-    ChallengeMetric.DISTANCE -> Formatters.distance(value, units) + " " + distanceUnit(units)
+private fun metricValue(metric: ChallengeMetric, value: Double, units: UnitSystem, round: Boolean = false): String = when (metric) {
+    // Targets are round numbers ("20 km"); progress keeps two decimals ("5.61 km").
+    ChallengeMetric.DISTANCE -> (if (round) Math.round(Formatters.distanceValue(value, units)).toString() else Formatters.distance(value, units)) +
+        " " + distanceUnit(units)
     ChallengeMetric.MOVING_TIME -> Formatters.duration(value.toLong())
     ChallengeMetric.ELEVATION -> Formatters.elevation(value, units) + " " + elevationUnit(units)
     ChallengeMetric.ACTIVITIES -> value.toInt().toString() + " " + stringResource(R.string.count_unit)
@@ -331,16 +333,16 @@ private fun CreateDialog(onDismiss: () -> Unit, onCreate: (String, ChallengeMetr
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(title, { title = it.take(40) }, placeholder = { Text(defaultTitle) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Text(stringResource(R.string.metric), style = MasarTheme.type.overline, color = c.onSurfaceMuted)
+                Text(stringResource(R.string.ch_measure), style = MasarTheme.type.overline, color = c.onSurfaceMuted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
-                        ChallengeMetric.DISTANCE to R.string.metric_distance, ChallengeMetric.MOVING_TIME to R.string.metric_time,
-                        ChallengeMetric.ELEVATION to R.string.metric_elevation, ChallengeMetric.ACTIVITIES to R.string.metric_count,
+                        ChallengeMetric.DISTANCE to R.string.ch_metric_distance, ChallengeMetric.MOVING_TIME to R.string.ch_metric_time,
+                        ChallengeMetric.ELEVATION to R.string.ch_metric_climb, ChallengeMetric.ACTIVITIES to R.string.metric_count,
                     ).forEach { (m, label) -> Chip(stringResource(label), metric == m) { metric = m } }
                 }
                 Text(stringResource(R.string.goal), style = MasarTheme.type.overline, color = c.onSurfaceMuted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    targets.forEach { t -> Chip(metricValue(metric, t, units), kotlin.math.abs(t - target) < 1) { target = t } }
+                    targets.forEach { t -> Chip(metricValue(metric, t, units, round = true), kotlin.math.abs(t - target) < 1) { target = t } }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip(stringResource(R.string.any_sport), sport == null) { sport = null }

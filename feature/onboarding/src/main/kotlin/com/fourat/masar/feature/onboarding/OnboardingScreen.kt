@@ -194,8 +194,8 @@ private fun Setup(name: String, onName: (String) -> Unit, units: UnitSystem, onU
         OutlinedTextField(name, { onName(it.take(24)) }, label = { Text(stringResource(R.string.setup_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth().staggeredAppear(1))
         Text(stringResource(R.string.setup_units), style = MasarTheme.type.overline, color = c.onSurfaceMuted)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.staggeredAppear(2)) {
-            Chip(stringResource(R.string.metric), units == UnitSystem.METRIC) { onUnits(UnitSystem.METRIC) }
-            Chip(stringResource(R.string.imperial), units == UnitSystem.IMPERIAL) { onUnits(UnitSystem.IMPERIAL) }
+            Chip(stringResource(R.string.ob_metric), units == UnitSystem.METRIC) { onUnits(UnitSystem.METRIC) }
+            Chip(stringResource(R.string.ob_imperial), units == UnitSystem.IMPERIAL) { onUnits(UnitSystem.IMPERIAL) }
         }
         Text(stringResource(R.string.setup_goal), style = MasarTheme.type.overline, color = c.onSurfaceMuted)
         val options = if (units == UnitSystem.METRIC) listOf(10, 20, 30, 50).map { it * 1000.0 } else listOf(5, 10, 20, 30).map { it * Formatters.METERS_PER_MILE }

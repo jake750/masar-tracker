@@ -9,8 +9,8 @@
     <string name="weight_help">Used only for the calorie estimate.</string>
     <string name="section_display">Display</string>
     <string name="units">Units</string>
-    <string name="metric">Metric</string>
-    <string name="imperial">Imperial</string>
+    <string name="metric">Kilometres</string>
+    <string name="imperial">Miles</string>
     <string name="theme">Theme</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>

@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -63,7 +64,8 @@ fun MasarButton(
     val (bg, fg) = when (tone) {
         ButtonTone.Accent -> c.accent to c.onAccent
         ButtonTone.Ink -> c.onBackground to c.background
-        ButtonTone.Tonal -> c.surfaceRaised to c.onBackground
+        // A tint of the ink, so it reads on the page background and on white cards alike.
+        ButtonTone.Tonal -> c.onBackground.copy(alpha = 0.07f).compositeOver(c.surface) to c.onBackground
         ButtonTone.Outline -> Color.Transparent to c.onBackground
         ButtonTone.Danger -> c.danger.copy(alpha = 0.14f) to c.danger
     }

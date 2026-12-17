@@ -14,7 +14,7 @@
     <string name="start_run_cta">Start a %1$s</string>
     <string name="last_activity">Latest</string>
     <string name="see_all">See all</string>
-    <string name="activities_count">%1$d activities</string>
+    <string name="activities_label">Activities</string>
     <string name="moving_time">Moving time</string>
     <string name="settings">Settings</string>
     <string name="progress_title">Progress</string>
@@ -29,7 +29,7 @@
     <string name="no_records">Records appear after your first activity. 1K, 5K, 10K, longest run and more.</string>
     <string name="chart_bars_desc">Bar chart of distance per period, total %1$s %2$s</string>
     <string name="vs_last">%1$s vs last %2$s</string>
-    <string name="streak">%1$d-week streak</string>
+    <string name="streak">%1$s-week streak</string>
     <string name="empty_home_title">Lace up</string>
     <string name="empty_home_body">Record your first activity and this page fills with your week, your goal and your bests.</string>
     <string name="cancel">Cancel</string>

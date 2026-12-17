@@ -99,6 +99,12 @@ class TrackingEngine private constructor(initial: EngineState) {
     fun onLocation(sample: LocationSample): EngineUpdate {
         val s = state
         if (s.status == SessionStatus.PAUSED || s.status == SessionStatus.FINISHED) return EngineUpdate()
+        // After a restore the filter starts empty, so the engine itself refuses fixes from the past:
+        // a stale batched fix (or a clock that went backwards) would otherwise rewind time and distance.
+        val lastTime = s.lastCommitted?.timeMs ?: s.movingSinceMs
+        if (lastTime != null && sample.timeMs <= lastTime) {
+            return EngineUpdate(rejected = KalmanLocationFilter.RejectReason.OUT_OF_ORDER)
+        }
 
         val result = filter.process(sample.timeMs, sample.latitude, sample.longitude, sample.accuracy, sample.speed)
         if (result is KalmanLocationFilter.Result.Rejected) {

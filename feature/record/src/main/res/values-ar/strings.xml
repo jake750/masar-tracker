@@ -20,7 +20,7 @@
     <string name="record_auto_pause_off">الإيقاف التلقائي معطّل</string>
     <string name="record_cadence">الخطوات</string>
     <string name="record_spm">خطوة/د</string>
-    <string name="record_split_title">%1$s %2$d</string>
+    <string name="record_split_title">%1$s %2$s</string>
     <string name="record_split_unit_km">الكيلومتر</string>
     <string name="record_split_unit_mi">الميل</string>
     <string name="record_too_short_title">نشاط قصير جدًا</string>
@@ -56,6 +56,6 @@
     <string name="notif_watch_start_title">البدء من ساعتك؟</string>
     <string name="notif_watch_start_body">اضغط لبدء التسجيل على هاتفك.</string>
 
-    <string name="announce_split">%1$s %2$d. الإيقاع %3$d دقائق و%4$d ثانية.</string>
-    <string name="announce_split_speed">%1$s %2$d. %3$s في الساعة.</string>
+    <string name="announce_split">%1$s %2$s. الإيقاع %3$s دقائق و%4$s ثانية.</string>
+    <string name="announce_split_speed">%1$s %2$s. %3$s في الساعة.</string>
 </resources>

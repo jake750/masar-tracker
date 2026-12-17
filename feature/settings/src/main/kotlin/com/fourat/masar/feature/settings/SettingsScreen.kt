@@ -131,16 +131,17 @@ fun SettingsScreen(onBack: () -> Unit, versionName: String, vm: SettingsViewMode
     val batteryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { resumeTick++ }
     val ignoresBattery = remember(resumeTick) { context.getSystemService<PowerManager>()?.isIgnoringBatteryOptimizations(context.packageName) == true }
 
-    Column(
-        Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding()
-            .padding(horizontal = 20.dp).testTag("settings"),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The title bar stays put; only the sections scroll, so nothing slides under the status bar.
+    Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().testTag("settings")) {
+        Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             CircleIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), onBack)
             Spacer(Modifier.width(14.dp))
             Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium, color = c.onBackground)
         }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
 
         Section(stringResource(R.string.section_you)) {
             ValueRow(stringResource(R.string.name), s.displayName.ifBlank { stringResource(R.string.name_unset) }) { editName = true }
@@ -211,6 +212,7 @@ fun SettingsScreen(onBack: () -> Unit, versionName: String, vm: SettingsViewMode
             Text(stringResource(R.string.map_attribution), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceMuted)
         }
         Spacer(Modifier.height(24.dp))
+    }
     }
 
     if (editName) TextDialog(stringResource(R.string.name), s.displayName, KeyboardType.Text, { editName = false }) { vm.setName(it); editName = false }

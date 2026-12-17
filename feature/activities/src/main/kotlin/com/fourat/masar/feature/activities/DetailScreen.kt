@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.IosShare
@@ -178,11 +179,18 @@ fun DetailScreen(onBack: () -> Unit, celebrate: Boolean = false, vm: DetailViewM
     val speeds = remember(state.points) { state.points.map { it.speed } }
     val shareLabel = stringResource(R.string.export_gpx)
 
+    val scroll = rememberScrollState()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    // Once the map has scrolled away, the floating buttons get a solid bar behind them so
+    // text never runs underneath the status bar or the icons.
+    val barAlpha by androidx.compose.animation.core.animateFloatAsState(
+        if (scroll.value > with(density) { 280.dp.toPx() }) 1f else 0f, label = "bar",
+    )
     Box(Modifier.fillMaxSize().background(c.background)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().testTag("detail")) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).navigationBarsPadding().testTag("detail")) {
             Box(Modifier.fillMaxWidth().height(360.dp)) {
                 if (latLngs.size >= 2) {
-                    RouteMap(latLngs, Modifier.fillMaxSize(), speeds = speeds, interactive = false, edgePadding = 56.dp)
+                    RouteMap(latLngs, Modifier.fillMaxSize(), speeds = speeds, interactive = false, edgePadding = 72.dp)
                 } else {
                     Box(Modifier.fillMaxSize().background(c.surfaceSunken), contentAlignment = Alignment.Center) {
                         Text(stringResource(R.string.no_route), color = c.onSurfaceMuted, style = MaterialTheme.typography.bodyMedium)
@@ -226,7 +234,10 @@ fun DetailScreen(onBack: () -> Unit, celebrate: Boolean = false, vm: DetailViewM
                 Spacer(Modifier.height(40.dp))
             }
         }
-        Row(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().background(c.background.copy(alpha = barAlpha))
+                .statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
             CircleIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), onBack, container = c.background.copy(alpha = 0.9f))
             Spacer(Modifier.weight(1f))
             CircleIconButton(
@@ -279,7 +290,7 @@ private fun Header(w: Workout) {
     }
     Text(w.title, style = MaterialTheme.typography.headlineMedium, color = c.onBackground, modifier = Modifier.staggeredAppear(1))
     val badges = buildList {
-        if (w.source == WorkoutSource.SIMULATED) add(Icons.Rounded.Edit to stringResource(R.string.simulated_badge))
+        if (w.source == WorkoutSource.SIMULATED) add(Icons.Rounded.Route to stringResource(R.string.simulated_badge))
         if (w.source == WorkoutSource.WATCH) add(Icons.Rounded.Watch to stringResource(R.string.watch_badge))
         if (w.healthConnectId != null) add(Icons.Rounded.Favorite to stringResource(R.string.hc_synced))
     }

@@ -2,7 +2,14 @@
 <resources>
     <string name="activities_title">الأنشطة</string>
     <string name="filter_all">الكل</string>
-    <string name="month_summary">%1$d نشاط · %2$s %3$s</string>
+    <plurals name="month_summary">
+        <item quantity="zero">%1$s نشاط · %2$s %3$s</item>
+        <item quantity="one">نشاط واحد · %2$s %3$s</item>
+        <item quantity="two">نشاطان · %2$s %3$s</item>
+        <item quantity="few">%1$s أنشطة · %2$s %3$s</item>
+        <item quantity="many">%1$s نشاطًا · %2$s %3$s</item>
+        <item quantity="other">%1$s نشاط · %2$s %3$s</item>
+    </plurals>
     <string name="empty_title">مسارك الأول في انتظارك</string>
     <string name="empty_body">كل جري أو ركوب دراجة أو مشي تسجّله يظهر هنا بخريطته وأقسامه ورسومه.</string>
     <string name="empty_filtered_title">لا شيء هنا بعد</string>
@@ -28,14 +35,14 @@
     <string name="cadence">الخطوات</string>
     <string name="spm">خطوة/د</string>
     <string name="new_record">رقم شخصي جديد</string>
-    <string name="records_count">%1$d أرقام شخصية جديدة</string>
+    <string name="records_count">%1$s أرقام شخصية جديدة</string>
     <string name="hc_synced">محفوظ في Health Connect</string>
     <string name="hc_hr_borrowed">النبض من Health Connect</string>
     <string name="simulated_badge">محاكاة</string>
     <string name="watch_badge">مسجّل على الساعة</string>
     <string name="chart_elevation_desc">مخطط الارتفاع من %1$s إلى %2$s %3$s</string>
     <string name="chart_pace_desc">الإيقاع عبر المسافة، الأسرع %1$s</string>
-    <string name="chart_hr_desc">النبض بين %1$d و%2$d نبضة في الدقيقة</string>
+    <string name="chart_hr_desc">النبض بين %1$s و%2$s نبضة في الدقيقة</string>
     <string name="fastest">الأسرع</string>
     <string name="no_route">لا يوجد مسار GPS لهذا النشاط</string>
     <string name="record_run_1k">أسرع 1 كم</string>

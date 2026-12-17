@@ -92,6 +92,20 @@ class TrackingEngineTest {
         assertThat(restored.finish(end).movingTimeMs).isWithin(30_000).of(reference.finish(end).movingTimeMs)
     }
 
+    @Test fun `fixes older than the restored checkpoint are refused`() {
+        val samples = RouteSimulator(noise = false, laps = 0.5).samples(t0).toList()
+        val first = TrackingEngine.start(Sport.RUN, t0, false, 1000.0)
+        samples.take(300).forEach { first.onLocation(it) }
+        val restored = TrackingEngine.restore(first.state)
+        val before = restored.state
+        // A source whose clock restarted behind the checkpoint replays earlier fixes: none may count.
+        samples.take(100).forEach {
+            assertThat(restored.onLocation(it).rejected).isEqualTo(KalmanLocationFilter.RejectReason.OUT_OF_ORDER)
+        }
+        assertThat(restored.state.distance).isEqualTo(before.distance)
+        assertThat(restored.movingTime(samples[300].timeMs)).isAtLeast(first.movingTime(samples[299].timeMs))
+    }
+
     @Test fun `waits for a first fix before the clock starts`() {
         val e = TrackingEngine.start(Sport.RUN, t0, true, 1000.0)
         assertThat(e.state.status).isEqualTo(SessionStatus.ACQUIRING)
