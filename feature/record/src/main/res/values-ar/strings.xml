@@ -75,4 +75,5 @@
     <string name="title_walk_night">مشي ليلي</string>
     <string name="perm_title_precise">فعّل الموقع الدقيق</string>
     <string name="perm_body_precise">لدى مسار الموقع التقريبي فقط، وقد يبتعد عن مكانك كيلومترًا، فلا يستطيع قياس المسافة أو السرعة. اختر «دقيق» في النافذة التالية.</string>
+    <string name="perm_body_precise_settings">ما زال لدى «مسار» الموقع التقريبي فقط. افتح الإعدادات ثم «الموقع» وفعّل «استخدام الموقع الدقيق».</string>
 </resources>

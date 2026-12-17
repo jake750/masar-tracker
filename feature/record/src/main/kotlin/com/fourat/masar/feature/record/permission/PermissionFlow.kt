@@ -67,6 +67,21 @@ import com.fourat.masar.feature.record.R
 
 enum class PermissionStep { LOCATION, NOTIFICATIONS, ACTIVITY, BATTERY }
 
+/** What the location card offers. */
+enum class LocationPrompt { ASK, ASK_PRECISE, PRECISE_IN_SETTINGS, SETTINGS }
+
+/**
+ * Android 12+ lets people pick "Approximate". That is a grant, not a refusal: asking again shows
+ * the system's "change to precise" dialog, so the card asks once more for precise location before
+ * it sends anyone to settings.
+ */
+fun locationPrompt(approximate: Boolean, preciseAsked: Boolean, permanentlyDenied: Boolean): LocationPrompt = when {
+    approximate && !preciseAsked -> LocationPrompt.ASK_PRECISE
+    approximate -> LocationPrompt.PRECISE_IN_SETTINGS
+    permanentlyDenied -> LocationPrompt.SETTINGS
+    else -> LocationPrompt.ASK
+}
+
 object RecordPermissions {
     fun granted(context: Context, permission: String) =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
@@ -119,13 +134,22 @@ fun PermissionFlow(
     var skipped by rememberSaveable { mutableStateOf(setOf<PermissionStep>()) }
     var refresh by remember { mutableIntStateOf(0) }
     var deniedOnce by rememberSaveable { mutableStateOf(setOf<PermissionStep>()) }
+    var preciseAsked by rememberSaveable { mutableStateOf(false) }
+    var askingPrecise by remember { mutableStateOf(false) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { refresh++ } }
     val step = remember(skipped, refresh) { RecordPermissions.next(context, skipped, includeOptional) }
     LaunchedEffect(step) { if (step == null) onComplete() }
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        if (result.values.any { !it }) step?.let { deniedOnce = deniedOnce + it }
+        val approximate = step == PermissionStep.LOCATION && RecordPermissions.hasLocation(context)
+        when {
+            askingPrecise -> preciseAsked = true
+            // "Approximate" is not a refusal: the card asks for precise next.
+            approximate -> Unit
+            result.values.any { !it } -> step?.let { deniedOnce = deniedOnce + it }
+        }
+        askingPrecise = false
         refresh++
     }
     val activityLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh++ }
@@ -156,20 +180,27 @@ fun PermissionFlow(
         // Android 12+ lets people grant only approximate location; Masar cannot measure a run
         // with it, so say why before asking again (the system then offers "Precise").
         val approximateOnly = s == PermissionStep.LOCATION && RecordPermissions.hasLocation(context)
+        val prompt = locationPrompt(approximateOnly, preciseAsked, permanentlyDenied)
+        val toSettings = if (s == PermissionStep.LOCATION) prompt == LocationPrompt.SETTINGS || prompt == LocationPrompt.PRECISE_IN_SETTINGS else permanentlyDenied
         PermissionCard(
             icon = icon,
             title = stringResource(if (approximateOnly) R.string.perm_title_precise else title),
             body = when {
-                s == PermissionStep.LOCATION && permanentlyDenied -> stringResource(R.string.perm_denied_location)
-                approximateOnly -> stringResource(R.string.perm_body_precise)
+                s != PermissionStep.LOCATION -> stringResource(body)
+                prompt == LocationPrompt.SETTINGS -> stringResource(R.string.perm_denied_location)
+                prompt == LocationPrompt.ASK_PRECISE -> stringResource(R.string.perm_body_precise)
+                prompt == LocationPrompt.PRECISE_IN_SETTINGS -> stringResource(R.string.perm_body_precise_settings)
                 else -> stringResource(body)
             },
             footnote = if (s == PermissionStep.LOCATION) stringResource(R.string.perm_no_background) else null,
-            primary = stringResource(if (permanentlyDenied) R.string.perm_open_settings else R.string.perm_allow),
+            primary = stringResource(if (toSettings) R.string.perm_open_settings else R.string.perm_allow),
             onPrimary = {
                 when {
-                    permanentlyDenied -> activityLauncher.launch(RecordPermissions.appSettings(context))
-                    s == PermissionStep.LOCATION -> launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                    toSettings -> activityLauncher.launch(RecordPermissions.appSettings(context))
+                    s == PermissionStep.LOCATION -> {
+                        askingPrecise = approximateOnly
+                        launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                    }
                     s == PermissionStep.NOTIFICATIONS && Build.VERSION.SDK_INT >= 33 -> launcher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
                     s == PermissionStep.ACTIVITY && Build.VERSION.SDK_INT >= 29 -> launcher.launch(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION))
                     s == PermissionStep.BATTERY -> runCatching { activityLauncher.launch(RecordPermissions.batteryExemption(context)) }.onFailure { skipped = skipped + s }

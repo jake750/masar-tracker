@@ -75,4 +75,5 @@
     <string name="title_walk_night">Night Walk</string>
     <string name="perm_title_precise">Turn on precise location</string>
     <string name="perm_body_precise">Masar has approximate location only, which can be off by a kilometre, so it cannot measure distance or pace. Choose “Precise” in the next dialog.</string>
+    <string name="perm_body_precise_settings">Masar still has approximate location only. In settings, open Location and turn on “Use precise location”.</string>
 </resources>
