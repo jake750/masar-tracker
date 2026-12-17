@@ -14,6 +14,8 @@ object WearProtocol {
     const val PATH_WATCH_WORKOUT = "/masar/watch-workout"
     /** Capability the phone app advertises so the watch can find it. */
     const val CAPABILITY_PHONE = "masar_phone"
+    /** Declared by the watch app; the phone only pushes fast updates while one is reachable. */
+    const val CAPABILITY_WATCH = "masar_watch"
     const val KEY_PAYLOAD = "payload"
 }
 

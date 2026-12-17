@@ -8,7 +8,7 @@ import com.fourat.masar.core.data.repo.toModel
 import com.fourat.masar.core.model.TrackPoint
 import com.fourat.masar.core.tracking.EngineState
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -33,7 +33,22 @@ class ActiveSessionStore @Inject constructor(private val db: MasarDatabase) {
         runCatching { Saved(json.decodeFromString(EngineState.serializer(), e.engineStateJson), e.simulated, e.updatedAtMs) }.getOrNull()
     }
 
-    fun observePoints(): Flow<List<TrackPoint>> = db.points().observeActive().map { l -> l.map { it.toModel() } }
+    /**
+     * The live route. Loads the stored track once, then only the points added since: a two-hour
+     * ride no longer re-reads thousands of rows on every fix. A discard or a new session (fewer
+     * points, or a different first point) reloads from scratch.
+     */
+    fun observePoints(): Flow<List<TrackPoint>> = flow {
+        val acc = ArrayList<TrackPoint>()
+        db.points().observeActiveTail().collect { tail ->
+            val restarted = tail.count < acc.size || (acc.isNotEmpty() && tail.firstMs != acc.first().timeMs)
+            if (restarted) acc.clear()
+            if (tail.count > acc.size) {
+                acc += db.points().activeAfter(acc.lastOrNull()?.timeMs ?: Long.MIN_VALUE).map { it.toModel() }
+            }
+            emit(acc.toList())
+        }
+    }
 
     suspend fun activePoints(): List<TrackPoint> = db.points().forWorkout(TrackPointEntity.ACTIVE_WORKOUT).map { it.toModel() }
 

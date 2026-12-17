@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
 import com.fourat.masar.app.MainActivity
@@ -17,6 +18,7 @@ import com.fourat.masar.core.model.SessionStatus
 import com.fourat.masar.core.model.WearCommand
 import com.fourat.masar.core.model.WearProtocol
 import com.fourat.masar.feature.record.service.TrackingController
+import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
@@ -25,6 +27,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import com.fourat.masar.core.data.repo.SettingsRepository
@@ -40,9 +43,10 @@ import javax.inject.Singleton
 internal val wearJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 /**
- * Phone → watch. Publishes the live session as one urgent DataItem, at most once a second and
- * only when the visible numbers change, so the watch can render without polling. Splits are
- * dropped from the payload (the watch never shows them) to keep each item tiny.
+ * Phone → watch. Publishes the live session as one DataItem so the watch can render without
+ * polling. A status change (start, pause, finish) goes out at once; numbers at most every
+ * [PUBLISH_INTERVAL_MS], and only while a Masar watch is reachable, so a phone with no watch
+ * doesn't wake the Data Layer every second. Splits are dropped (the watch never shows them).
  */
 @Singleton
 class WearPublisher @Inject constructor(
@@ -52,28 +56,62 @@ class WearPublisher @Inject constructor(
     @AppScope private val scope: CoroutineScope,
 ) {
     private var job: Job? = null
+    private var reachableCheckedAt = Long.MIN_VALUE
+    private var reachable = false
 
     fun start() {
         if (job != null) return
+        var lastStatus: SessionStatus? = null
+        var lastAt = 0L
         job = scope.launch {
             combine(
                 bus.state.map { it.copy(splits = emptyList(), elapsedMs = it.elapsedMs / 1000 * 1000, movingTimeMs = it.movingTimeMs / 1000 * 1000) },
                 settings.settings.map { it.units },
             ) { s, u -> s to u }
                 .distinctUntilChanged()
-                .collectLatest { (s, u) -> publish(s, u) }
+                .collectLatest { (s, u) ->
+                    val statusChanged = s.status != lastStatus
+                    if (!statusChanged) {
+                        // Trailing-edge throttle: a newer value cancels this wait and inherits
+                        // what is left of it, so the latest numbers go out every interval.
+                        val wait = PUBLISH_INTERVAL_MS - (SystemClock.elapsedRealtime() - lastAt)
+                        if (wait > 0) delay(wait)
+                        if (!watchReachable()) return@collectLatest
+                    }
+                    publish(s, u, urgent = statusChanged || reachable)
+                    lastStatus = s.status
+                    lastAt = SystemClock.elapsedRealtime()
+                }
         }
     }
 
-    private suspend fun publish(session: LiveSession, units: UnitSystem) {
+    private suspend fun watchReachable(): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (now - reachableCheckedAt > REACHABLE_TTL_MS) {
+            reachable = runCatching {
+                Wearable.getCapabilityClient(context)
+                    .getCapability(WearProtocol.CAPABILITY_WATCH, CapabilityClient.FILTER_REACHABLE).await()
+                    .nodes.isNotEmpty()
+            }.getOrDefault(false)
+            reachableCheckedAt = now
+        }
+        return reachable
+    }
+
+    private suspend fun publish(session: LiveSession, units: UnitSystem, urgent: Boolean) {
         runCatching {
             val request = PutDataMapRequest.create(WearProtocol.PATH_LIVE).apply {
                 dataMap.putString("units", units.name)
                 dataMap.putString(WearProtocol.KEY_PAYLOAD, wearJson.encodeToString(LiveSession.serializer(), session))
                 dataMap.putLong("t", System.currentTimeMillis())
-            }.asPutDataRequest().setUrgent()
+            }.asPutDataRequest().apply { if (urgent) setUrgent() }
             Wearable.getDataClient(context).putDataItem(request).await()
         } // No watch paired or Play services missing: nothing to do.
+    }
+
+    private companion object {
+        const val PUBLISH_INTERVAL_MS = 3_000L
+        const val REACHABLE_TTL_MS = 30_000L
     }
 }
 

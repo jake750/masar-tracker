@@ -3,6 +3,16 @@ package com.fourat.masar.app.widget
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import java.util.concurrent.TimeUnit
+import java.time.ZonedDateTime
+import java.time.Duration
+import androidx.work.WorkerParameters
+import androidx.work.WorkManager
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.CoroutineWorker
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -94,11 +104,18 @@ class MasarWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val ep = EntryPointAccessors.fromApplication(context, WidgetEntryPoint::class.java)
-        val settings = ep.settings().current()
-        val week = Weeks.weekRangeMs(System.currentTimeMillis())
-        val weekMeters = ep.workouts().observeWorkouts().first().filter { it.startTimeMs in week }.sumOf { it.distanceMeters }
-        val live = ep.bus().state.value
+        val initialSettings = ep.settings().current()
+        val weekMetersFlow = ep.workouts().observeWorkouts().map { list ->
+            val week = Weeks.weekRangeMs(System.currentTimeMillis())
+            list.filter { it.startTimeMs in week }.sumOf { it.distanceMeters }
+        }
+        val initialWeek = weekMetersFlow.first()
         provideContent {
+            // Collected inside the composition: the card follows the session and the week's
+            // total while the widget session lives, instead of a snapshot taken before it.
+            val live by ep.bus().state.collectAsState()
+            val settings by ep.settings().settings.collectAsState(initialSettings)
+            val weekMeters by weekMetersFlow.collectAsState(initialWeek)
             GlanceTheme {
                 if (live.isActive) LiveContent(live, settings.units) else GoalContent(weekMeters, settings.weeklyGoalMeters, settings.units)
             }
@@ -188,6 +205,48 @@ class TogglePauseAction : ActionCallback {
 
 class MasarWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = MasarWidget()
+
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        WidgetRefreshWorker.schedule(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        WidgetRefreshWorker.cancel(context)
+    }
+}
+
+/**
+ * Redraws the widget just after midnight: the weekly total rolls over on a new week and a live
+ * card left behind by a killed process goes back to the goal card (the process starting is
+ * itself enough, [WidgetUpdater] redraws on start).
+ */
+class WidgetRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        runCatching { MasarWidget().updateAll(applicationContext) }
+        return Result.success()
+    }
+
+    companion object {
+        private const val NAME = "widget-midnight"
+
+        fun schedule(context: Context) {
+            val now = ZonedDateTime.now()
+            val next = now.toLocalDate().plusDays(1).atStartOfDay(now.zone).plusMinutes(1)
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                NAME,
+                ExistingPeriodicWorkPolicy.KEEP,
+                PeriodicWorkRequestBuilder<WidgetRefreshWorker>(1, TimeUnit.DAYS)
+                    .setInitialDelay(Duration.between(now, next))
+                    .build(),
+            )
+        }
+
+        fun cancel(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(NAME)
+        }
+    }
 }
 
 /** Refreshes the widget when the week's total or the live numbers visibly change (≤ every 15 s while recording). */
@@ -214,6 +273,7 @@ class WidgetUpdater @Inject constructor(
                 .debounce(500)
                 .collect {
                     if (GlanceAppWidgetManager(context).getGlanceIds(MasarWidget::class.java).isNotEmpty()) {
+                        WidgetRefreshWorker.schedule(context)
                         runCatching { MasarWidget().updateAll(context) }
                     }
                 }

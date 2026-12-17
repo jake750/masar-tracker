@@ -61,6 +61,13 @@ class HeartRateService : LifecycleService() {
             running = true
             HealthServices.getClient(this).measureClient.registerMeasureCallback(DataType.HEART_RATE_BPM, callback)
             val link = PhoneLink.get(this)
+            link.attach()
+            // The service follows the phone's session by itself: it stops when the phone
+            // finishes or discards, whether or not the watch screen is on.
+            lifecycleScope.launch {
+                runCatching { link.refresh() }
+                link.live.collect { if (!it.isActive) stopSelf() }
+            }
             lifecycleScope.launch {
                 while (isActive) {
                     delay(5_000)
@@ -101,7 +108,10 @@ class HeartRateService : LifecycleService() {
     }
 
     override fun onDestroy() {
-        if (running) HealthServices.getClient(this).measureClient.unregisterMeasureCallbackAsync(DataType.HEART_RATE_BPM, callback)
+        if (running) {
+            HealthServices.getClient(this).measureClient.unregisterMeasureCallbackAsync(DataType.HEART_RATE_BPM, callback)
+            PhoneLink.get(this).detach()
+        }
         running = false
         _bpm.value = null
         super.onDestroy()
@@ -127,7 +137,7 @@ class HeartRateService : LifecycleService() {
 
         fun stop(context: Context) {
             if (!running) return
-            context.startService(Intent(context, HeartRateService::class.java).setAction(ACTION_STOP))
+            runCatching { context.startService(Intent(context, HeartRateService::class.java).setAction(ACTION_STOP)) }
         }
     }
 }

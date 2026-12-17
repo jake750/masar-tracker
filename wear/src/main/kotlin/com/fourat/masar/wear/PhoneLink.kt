@@ -40,17 +40,23 @@ class PhoneLink(context: Context) {
             .forEach { read(DataMapItem.fromDataItem(it.dataItem).dataMap) }
     }
 
+    /** Applies a live DataItem (from the listener, a refresh, or [WatchListenerService]). */
+    fun update(map: com.google.android.gms.wearable.DataMap) = read(map)
+
     private fun read(map: com.google.android.gms.wearable.DataMap) {
         map.getString(WearProtocol.KEY_PAYLOAD)?.let { p -> runCatching { json.decodeFromString(LiveSession.serializer(), p) }.onSuccess { _live.value = it } }
         _imperial.value = map.getString("units") == "IMPERIAL"
     }
 
-    fun attach() {
-        Wearable.getDataClient(app).addListener(listener, liveUri, DataClient.FILTER_LITERAL)
+    private var attached = 0
+
+    /** Reference-counted: the screen and the heart-rate service each attach while they run. */
+    fun attach() = synchronized(this) {
+        if (attached++ == 0) Wearable.getDataClient(app).addListener(listener, liveUri, DataClient.FILTER_LITERAL)
     }
 
-    fun detach() {
-        Wearable.getDataClient(app).removeListener(listener)
+    fun detach() = synchronized(this) {
+        if (attached > 0 && --attached == 0) Wearable.getDataClient(app).removeListener(listener)
     }
 
     /** Loads the last published state (the listener only sees changes) and checks for the phone. */

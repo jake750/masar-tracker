@@ -54,8 +54,12 @@ interface TrackPointDao {
     @Query("SELECT * FROM track_points WHERE workoutId = :workoutId ORDER BY timeMs")
     suspend fun forWorkout(workoutId: Long): List<TrackPointEntity>
 
-    @Query("SELECT * FROM track_points WHERE workoutId = 0 ORDER BY timeMs")
-    fun observeActive(): Flow<List<TrackPointEntity>>
+    /** Re-runs on every insert, but reads two numbers instead of the whole track. */
+    @Query("SELECT COUNT(*) AS count, MIN(timeMs) AS firstMs FROM track_points WHERE workoutId = 0")
+    fun observeActiveTail(): Flow<ActiveTail>
+
+    @Query("SELECT * FROM track_points WHERE workoutId = 0 AND timeMs > :afterMs ORDER BY timeMs")
+    suspend fun activeAfter(afterMs: Long): List<TrackPointEntity>
 
     @Query("UPDATE track_points SET workoutId = :workoutId WHERE workoutId = 0")
     suspend fun adoptActive(workoutId: Long)
@@ -108,3 +112,5 @@ interface ChallengeDao {
     @Query("DELETE FROM challenges WHERE id = :id")
     suspend fun delete(id: String)
 }
+
+data class ActiveTail(val count: Int, val firstMs: Long?)
