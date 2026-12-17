@@ -13,3 +13,4 @@ build/
 keystore.properties
 /dist/
 docs/shots-raw/
+dist/
