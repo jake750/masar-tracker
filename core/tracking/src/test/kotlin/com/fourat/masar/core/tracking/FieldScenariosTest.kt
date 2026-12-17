@@ -5,8 +5,8 @@ import com.fourat.masar.core.model.SessionStatus
 import com.fourat.masar.core.model.Sport
 import com.fourat.masar.core.model.TrackPoint
 import com.google.common.truth.Truth.assertThat
-import org.junit.Test
 import java.util.Random
+import org.junit.Test
 
 /**
  * Situations from the field that broke earlier versions: each test is a regression for a bug

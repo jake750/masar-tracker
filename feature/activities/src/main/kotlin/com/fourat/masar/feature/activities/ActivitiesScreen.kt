@@ -60,11 +60,6 @@ import com.fourat.masar.core.map.RouteThumbnail
 import com.fourat.masar.core.model.Sport
 import com.fourat.masar.core.model.Workout
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
@@ -72,6 +67,11 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 
 data class MonthGroup(val month: YearMonth, val workouts: List<Workout>) {
     val distance get() = workouts.sumOf { it.distanceMeters }

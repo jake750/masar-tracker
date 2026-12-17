@@ -1,5 +1,7 @@
 package com.fourat.masar.core.map
 
+import android.content.Context
+import android.graphics.Color as AColor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,13 +13,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MyLocation
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.res.stringResource
-import com.fourat.masar.core.designsystem.component.CircleIconButton
-import com.fourat.masar.core.designsystem.theme.MasarMotion
-import com.fourat.masar.core.designsystem.R as DsR
-import android.content.Context
-import android.graphics.Color as AColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -25,22 +20,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.fourat.masar.core.designsystem.R as DsR
+import com.fourat.masar.core.designsystem.component.CircleIconButton
+import com.fourat.masar.core.designsystem.theme.MasarMotion
 import com.fourat.masar.core.designsystem.theme.MasarTheme
 import com.fourat.masar.core.model.LatLng
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng as MlLatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
@@ -55,7 +56,6 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
-import org.maplibre.android.geometry.LatLng as MlLatLng
 
 /**
  * Free vector maps: MapLibre with OpenFreeMap tiles (OpenStreetMap data, no API key, no billing).

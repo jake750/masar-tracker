@@ -10,11 +10,11 @@ import com.fourat.masar.core.model.GpsMode
 import com.fourat.masar.core.model.Sport
 import com.fourat.masar.core.model.ThemeMode
 import com.fourat.masar.core.model.UnitSystem
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import javax.inject.Inject
-import javax.inject.Singleton
 
 data class UserSettings(
     val units: UnitSystem = UnitSystem.METRIC,

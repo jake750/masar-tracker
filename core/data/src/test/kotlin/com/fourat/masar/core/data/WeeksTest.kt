@@ -2,11 +2,11 @@ package com.fourat.masar.core.data
 
 import com.fourat.masar.core.data.repo.Weeks
 import com.google.common.truth.Truth.assertThat
-import org.junit.Test
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.util.Locale
+import org.junit.Test
 
 /** Weekly goals, streaks and challenges across time zones, DST and locales. */
 class WeeksTest {

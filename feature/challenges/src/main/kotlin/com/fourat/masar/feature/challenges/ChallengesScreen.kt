@@ -79,6 +79,7 @@ import com.fourat.masar.core.model.ChallengeMetric
 import com.fourat.masar.core.model.Sport
 import com.fourat.masar.core.model.UnitSystem
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -86,7 +87,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class ChallengesState(val challenges: List<Challenge> = emptyList(), val me: String = "", val loaded: Boolean = false)
 

@@ -1,8 +1,8 @@
 package com.fourat.masar.core.tracking
 
 import com.google.common.truth.Truth.assertThat
-import org.junit.Test
 import kotlin.random.Random
+import org.junit.Test
 
 class ElevationAndSplitsTest {
     @Test fun `noise on flat ground does not add climbing`() {

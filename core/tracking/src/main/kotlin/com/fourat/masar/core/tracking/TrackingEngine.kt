@@ -7,9 +7,9 @@ import com.fourat.masar.core.model.SessionStatus
 import com.fourat.masar.core.model.Split
 import com.fourat.masar.core.model.Sport
 import com.fourat.masar.core.model.TrackPoint
-import kotlinx.serialization.Serializable
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.serialization.Serializable
 
 /**
  * Everything needed to resume a session after the process is killed. It is small (no track
@@ -84,12 +84,16 @@ class TrackingEngine private constructor(initial: EngineState) {
     companion object {
         /** Commit a point once it is Sport.minStep metres from the previous one, or this much time (ms) has passed, so slow walking still draws a line. */
         const val MAX_POINT_GAP_MS = 10_000L
+
         /** Fixes needed above the resume speed before an auto-pause ends. */
         const val RESUME_SAMPLES = 2
+
         /** Smoothing for the displayed speed / pace (EMA weight of the newest fix). */
         const val SPEED_ALPHA = 0.35
+
         /** Heart rate and cadence older than this are treated as unknown. */
         const val SENSOR_STALE_MS = 10_000L
+
         /** Longest outage (process death) still bridged as continuous movement. */
         const val MAX_BRIDGE_MS = 60_000L
 

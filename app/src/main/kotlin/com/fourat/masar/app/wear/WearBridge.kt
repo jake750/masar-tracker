@@ -11,10 +11,12 @@ import androidx.core.content.getSystemService
 import com.fourat.masar.app.MainActivity
 import com.fourat.masar.app.R
 import com.fourat.masar.app.di.AppScope
+import com.fourat.masar.core.data.repo.SettingsRepository
 import com.fourat.masar.core.data.session.LiveSessionBus
 import com.fourat.masar.core.model.HeartRateBatch
 import com.fourat.masar.core.model.LiveSession
 import com.fourat.masar.core.model.SessionStatus
+import com.fourat.masar.core.model.UnitSystem
 import com.fourat.masar.core.model.WearCommand
 import com.fourat.masar.core.model.WearProtocol
 import com.fourat.masar.feature.record.service.TrackingController
@@ -25,20 +27,18 @@ import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import com.fourat.masar.core.data.repo.SettingsRepository
-import com.fourat.masar.core.model.UnitSystem
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.serialization.json.Json
-import javax.inject.Inject
-import javax.inject.Singleton
 
 internal val wearJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -119,6 +119,7 @@ class WearPublisher @Inject constructor(
 @AndroidEntryPoint
 class PhoneListenerService : WearableListenerService() {
     @Inject lateinit var controller: TrackingController
+
     @Inject lateinit var bus: LiveSessionBus
 
     override fun onMessageReceived(event: MessageEvent) {

@@ -1,7 +1,7 @@
 package com.fourat.masar.feature.settings
 
-import android.content.Context
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -58,7 +59,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
 import androidx.core.os.LocaleListCompat
@@ -85,14 +85,14 @@ import com.fourat.masar.core.model.GpsMode
 import com.fourat.masar.core.model.ThemeMode
 import com.fourat.masar.core.model.UnitSystem
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.Locale
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.util.Locale
-import javax.inject.Inject
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(private val repo: SettingsRepository, val health: HealthConnectManager) : ViewModel() {
@@ -139,84 +139,83 @@ fun SettingsScreen(onBack: () -> Unit, versionName: String, vm: SettingsViewMode
             Spacer(Modifier.width(14.dp))
             Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium, color = c.onBackground)
         }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Section(stringResource(R.string.section_you)) {
+                ValueRow(stringResource(R.string.name), s.displayName.ifBlank { stringResource(R.string.name_unset) }) { editName = true }
+                ValueRow(stringResource(R.string.weight), "${s.weightKg.toInt()} ${stringResource(R.string.kg)}", stringResource(R.string.weight_help)) { editWeight = true }
+            }
 
-        Section(stringResource(R.string.section_you)) {
-            ValueRow(stringResource(R.string.name), s.displayName.ifBlank { stringResource(R.string.name_unset) }) { editName = true }
-            ValueRow(stringResource(R.string.weight), "${s.weightKg.toInt()} ${stringResource(R.string.kg)}", stringResource(R.string.weight_help)) { editWeight = true }
-        }
+            Section(stringResource(R.string.section_display)) {
+                Segmented(stringResource(R.string.units), listOf(UnitSystem.METRIC to stringResource(R.string.metric), UnitSystem.IMPERIAL to stringResource(R.string.imperial)), s.units, vm::setUnits)
+                Segmented(
+                    stringResource(R.string.theme),
+                    listOf(ThemeMode.SYSTEM to stringResource(R.string.theme_system), ThemeMode.LIGHT to stringResource(R.string.theme_light), ThemeMode.DARK to stringResource(R.string.theme_dark)),
+                    s.theme, vm::setTheme,
+                )
+                val current = AppCompatDelegate.getApplicationLocales().toLanguageTags().ifEmpty { "" }.substringBefore('-')
+                Segmented(
+                    stringResource(R.string.language),
+                    listOf("" to stringResource(R.string.language_system), "en" to "English", "ar" to "العربية"),
+                    current,
+                    onSelect = { tag: String -> AppCompatDelegate.setApplicationLocales(if (tag.isEmpty()) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(tag)) },
+                )
+            }
 
-        Section(stringResource(R.string.section_display)) {
-            Segmented(stringResource(R.string.units), listOf(UnitSystem.METRIC to stringResource(R.string.metric), UnitSystem.IMPERIAL to stringResource(R.string.imperial)), s.units, vm::setUnits)
-            Segmented(
-                stringResource(R.string.theme),
-                listOf(ThemeMode.SYSTEM to stringResource(R.string.theme_system), ThemeMode.LIGHT to stringResource(R.string.theme_light), ThemeMode.DARK to stringResource(R.string.theme_dark)),
-                s.theme, vm::setTheme,
-            )
-            val current = AppCompatDelegate.getApplicationLocales().toLanguageTags().ifEmpty { "" }.substringBefore('-')
-            Segmented(
-                stringResource(R.string.language),
-                listOf("" to stringResource(R.string.language_system), "en" to "English", "ar" to "العربية"),
-                current,
-                onSelect = { tag: String -> AppCompatDelegate.setApplicationLocales(if (tag.isEmpty()) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(tag)) },
-            )
-        }
+            Section(stringResource(R.string.section_recording)) {
+                Segmented(stringResource(R.string.gps_mode), listOf(GpsMode.PRECISE to stringResource(R.string.gps_precise), GpsMode.BALANCED to stringResource(R.string.gps_balanced)), s.gpsMode, vm::setGps, stringResource(R.string.gps_help))
+                SwitchRow(stringResource(R.string.auto_pause), stringResource(R.string.auto_pause_help), s.autoPause, vm::setAutoPause)
+                SwitchRow(stringResource(R.string.announce), stringResource(R.string.announce_help), s.announceSplits, vm::setAnnounce)
+                SwitchRow(stringResource(R.string.simulate), stringResource(R.string.simulate_help), s.simulateGps, vm::setSimulate, Modifier.testTag("simulate-switch"))
+            }
 
-        Section(stringResource(R.string.section_recording)) {
-            Segmented(stringResource(R.string.gps_mode), listOf(GpsMode.PRECISE to stringResource(R.string.gps_precise), GpsMode.BALANCED to stringResource(R.string.gps_balanced)), s.gpsMode, vm::setGps, stringResource(R.string.gps_help))
-            SwitchRow(stringResource(R.string.auto_pause), stringResource(R.string.auto_pause_help), s.autoPause, vm::setAutoPause)
-            SwitchRow(stringResource(R.string.announce), stringResource(R.string.announce_help), s.announceSplits, vm::setAnnounce)
-            SwitchRow(stringResource(R.string.simulate), stringResource(R.string.simulate_help), s.simulateGps, vm::setSimulate, Modifier.testTag("simulate-switch"))
-        }
-
-        Section(stringResource(R.string.section_health)) {
-            when (vm.health.availability()) {
-                HealthConnectAvailability.UNAVAILABLE -> Text(stringResource(R.string.hc_unavailable), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceMuted)
-                HealthConnectAvailability.NEEDS_UPDATE -> {
-                    Text(stringResource(R.string.hc_update), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceMuted)
-                    MasarButton(stringResource(R.string.hc_connect), {
-                        context.openFirst(
-                            Uri.parse("market://details?id=com.google.android.apps.healthdata"),
-                            Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata"),
-                        )
-                    }, tone = ButtonTone.Tonal)
-                }
-                HealthConnectAvailability.AVAILABLE -> {
-                    if (hcGranted && s.healthConnect) {
-                        StatusLine(Icons.Rounded.Favorite, stringResource(R.string.hc_connected), c.heart)
-                        MasarButton(stringResource(R.string.hc_sync_now), { HealthConnectSyncWorker.enqueue(context) }, tone = ButtonTone.Tonal)
-                    } else {
-                        MasarButton(stringResource(R.string.hc_connect), { hcLauncher.launch(vm.health.permissions) }, icon = Icons.Rounded.Favorite, modifier = Modifier.testTag("hc-connect"))
+            Section(stringResource(R.string.section_health)) {
+                when (vm.health.availability()) {
+                    HealthConnectAvailability.UNAVAILABLE -> Text(stringResource(R.string.hc_unavailable), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceMuted)
+                    HealthConnectAvailability.NEEDS_UPDATE -> {
+                        Text(stringResource(R.string.hc_update), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceMuted)
+                        MasarButton(stringResource(R.string.hc_connect), {
+                            context.openFirst(
+                                Uri.parse("market://details?id=com.google.android.apps.healthdata"),
+                                Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata"),
+                            )
+                        }, tone = ButtonTone.Tonal)
+                    }
+                    HealthConnectAvailability.AVAILABLE -> {
+                        if (hcGranted && s.healthConnect) {
+                            StatusLine(Icons.Rounded.Favorite, stringResource(R.string.hc_connected), c.heart)
+                            MasarButton(stringResource(R.string.hc_sync_now), { HealthConnectSyncWorker.enqueue(context) }, tone = ButtonTone.Tonal)
+                        } else {
+                            MasarButton(stringResource(R.string.hc_connect), { hcLauncher.launch(vm.health.permissions) }, icon = Icons.Rounded.Favorite, modifier = Modifier.testTag("hc-connect"))
+                        }
                     }
                 }
+                Text(stringResource(R.string.hc_help), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceMuted)
             }
-            Text(stringResource(R.string.hc_help), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceMuted)
-        }
 
-        Section(stringResource(R.string.section_reliability)) {
-            if (ignoresBattery) {
-                StatusLine(Icons.Rounded.CheckCircle, stringResource(R.string.battery_ok), c.success)
-            } else {
-                StatusLine(Icons.Rounded.Warning, stringResource(R.string.battery_restricted), c.warning)
-                MasarButton(stringResource(R.string.battery_fix), {
-                    runCatching { batteryLauncher.launch(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))) }
-                }, tone = ButtonTone.Tonal)
+            Section(stringResource(R.string.section_reliability)) {
+                if (ignoresBattery) {
+                    StatusLine(Icons.Rounded.CheckCircle, stringResource(R.string.battery_ok), c.success)
+                } else {
+                    StatusLine(Icons.Rounded.Warning, stringResource(R.string.battery_restricted), c.warning)
+                    MasarButton(stringResource(R.string.battery_fix), {
+                        runCatching { batteryLauncher.launch(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))) }
+                    }, tone = ButtonTone.Tonal)
+                }
+                Text(stringResource(R.string.oem_help), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceMuted)
+                TextButton({ context.openFirst(Uri.parse("https://dontkillmyapp.com")) }) {
+                    Text(stringResource(R.string.open_guide), color = c.accentInk)
+                }
             }
-            Text(stringResource(R.string.oem_help), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceMuted)
-            TextButton({ context.openFirst(Uri.parse("https://dontkillmyapp.com")) }) {
-                Text(stringResource(R.string.open_guide), color = c.accentInk)
-            }
-        }
 
-        Section(stringResource(R.string.section_about)) {
-            Text(stringResource(R.string.version, versionName), style = MaterialTheme.typography.bodyMedium, color = c.onBackground)
-            Text(stringResource(R.string.map_attribution), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceMuted)
+            Section(stringResource(R.string.section_about)) {
+                Text(stringResource(R.string.version, versionName), style = MaterialTheme.typography.bodyMedium, color = c.onBackground)
+                Text(stringResource(R.string.map_attribution), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceMuted)
+            }
+            Spacer(Modifier.height(24.dp))
         }
-        Spacer(Modifier.height(24.dp))
-    }
     }
 
     if (editName) TextDialog(stringResource(R.string.name), s.displayName, KeyboardType.Text, { editName = false }) { vm.setName(it); editName = false }

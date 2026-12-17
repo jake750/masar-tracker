@@ -7,11 +7,11 @@ import com.fourat.masar.core.data.repo.toEntity
 import com.fourat.masar.core.data.repo.toModel
 import com.fourat.masar.core.model.TrackPoint
 import com.fourat.masar.core.tracking.EngineState
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.Json
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Durable state of the session being recorded. Every committed point is written immediately and

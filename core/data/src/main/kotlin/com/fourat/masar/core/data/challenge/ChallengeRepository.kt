@@ -9,10 +9,6 @@ import com.fourat.masar.core.model.ChallengeMember
 import com.fourat.masar.core.model.ChallengeMetric
 import com.fourat.masar.core.model.Sport
 import com.fourat.masar.core.model.Workout
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.UUID
@@ -20,6 +16,10 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /**
  * Local-first weekly challenges between friends, with no account and no server.

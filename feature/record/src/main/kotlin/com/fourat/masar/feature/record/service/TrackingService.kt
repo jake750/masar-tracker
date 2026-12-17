@@ -28,30 +28,30 @@ import com.fourat.masar.core.model.LatLng
 import com.fourat.masar.core.model.LiveSession
 import com.fourat.masar.core.model.SessionStatus
 import com.fourat.masar.core.model.Sport
+import com.fourat.masar.core.model.TrackPoint
 import com.fourat.masar.core.model.Workout
 import com.fourat.masar.core.model.WorkoutSource
 import com.fourat.masar.core.tracking.Calories
+import com.fourat.masar.core.tracking.FinishedTrack
 import com.fourat.masar.core.tracking.Polyline
 import com.fourat.masar.core.tracking.RestorePolicy
 import com.fourat.masar.core.tracking.SamplingPolicy
 import com.fourat.masar.core.tracking.SamplingRequest
 import com.fourat.masar.core.tracking.TrackingEngine
-import com.fourat.masar.core.tracking.FinishedTrack
-import com.fourat.masar.core.model.TrackPoint
 import com.fourat.masar.feature.record.R
 import com.fourat.masar.feature.record.location.FusedLocationSource
 import com.fourat.masar.feature.record.location.LocationSource
 import com.fourat.masar.feature.record.location.SimulatedLocationSource
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Records an activity with the screen off.
@@ -70,10 +70,15 @@ import javax.inject.Inject
 class TrackingService : LifecycleService() {
 
     @Inject lateinit var store: ActiveSessionStore
+
     @Inject lateinit var bus: LiveSessionBus
+
     @Inject lateinit var settingsRepo: SettingsRepository
+
     @Inject lateinit var workouts: WorkoutRepository
+
     @Inject lateinit var fused: FusedLocationSource
+
     @Inject lateinit var controller: TrackingController
 
     private var engine: TrackingEngine? = null
@@ -89,8 +94,10 @@ class TrackingService : LifecycleService() {
     private var screenOn = true
     private lateinit var cadence: CadenceMeter
     private lateinit var announcer: SplitAnnouncer
+
     /** A session is attached (started or restored); later START / RESTORE requests are ignored. */
     private var started = false
+
     /** Finish or discard is under way: nothing may write the session back any more. */
     private var finishing = false
     private var lastNotified: NotificationKey? = null
@@ -119,12 +126,15 @@ class TrackingService : LifecycleService() {
         cadence = CadenceMeter(this)
         announcer = SplitAnnouncer(this)
         screenOn = getSystemService<PowerManager>()?.isInteractive != false
-        registerReceiver(systemReceiver, IntentFilter().apply {
-            addAction(Intent.ACTION_BATTERY_CHANGED)
-            addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
-            addAction(Intent.ACTION_SCREEN_ON)
-            addAction(Intent.ACTION_SCREEN_OFF)
-        })
+        registerReceiver(
+            systemReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_BATTERY_CHANGED)
+                addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF)
+            },
+        )
         lifecycleScope.launch { controller.commands.collect(::onCommand) }
         lifecycleScope.launch { settingsRepo.settings.collect { settings = it } }
     }
@@ -237,7 +247,6 @@ class TrackingService : LifecycleService() {
     }
 
     private fun aliveAt(saved: ActiveSessionStore.Saved): Long = maxOf(saved.updatedAtMs, saved.state.lastCommitted?.timeMs ?: 0L)
-
 
     private fun begin() {
         acquireWakeLock()

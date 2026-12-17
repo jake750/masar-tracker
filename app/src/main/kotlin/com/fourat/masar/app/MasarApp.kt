@@ -11,7 +11,9 @@ import javax.inject.Inject
 @HiltAndroidApp
 class MasarApp : Application(), Configuration.Provider {
     @Inject lateinit var workerFactory: HiltWorkerFactory
+
     @Inject lateinit var wearPublisher: WearPublisher
+
     @Inject lateinit var widgetUpdater: WidgetUpdater
 
     override val workManagerConfiguration: Configuration

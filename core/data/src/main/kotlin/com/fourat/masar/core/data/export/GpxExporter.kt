@@ -7,14 +7,14 @@ import androidx.core.content.FileProvider
 import com.fourat.masar.core.data.repo.WorkoutRepository
 import com.fourat.masar.core.tracking.Gpx
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Writes a workout as GPX into the cache and returns a share intent through the app's FileProvider. */
 @Singleton

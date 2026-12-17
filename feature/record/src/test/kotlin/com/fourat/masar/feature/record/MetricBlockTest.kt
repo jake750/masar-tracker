@@ -7,12 +7,12 @@ import com.fourat.masar.core.designsystem.component.MetricBlock
 import com.fourat.masar.core.designsystem.format.Spoken
 import com.fourat.masar.core.designsystem.theme.MasarTheme
 import com.google.common.truth.Truth.assertThat
+import java.util.Locale
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.util.Locale
 
 /** Review fix 17: a metric reads as one sentence with its label, and times read in words. */
 @RunWith(RobolectricTestRunner::class)

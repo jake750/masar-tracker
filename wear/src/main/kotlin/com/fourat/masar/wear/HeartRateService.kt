@@ -121,6 +121,7 @@ class HeartRateService : LifecycleService() {
         private const val CHANNEL = "workout"
         private const val NOTIFICATION_ID = 11
         private const val ACTION_STOP = "stop"
+
         @Volatile private var running = false
         private val _bpm = MutableStateFlow<Int?>(null)
         val bpm: StateFlow<Int?> = _bpm.asStateFlow()

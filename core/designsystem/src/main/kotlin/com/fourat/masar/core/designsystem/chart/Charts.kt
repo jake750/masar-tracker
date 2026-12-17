@@ -44,10 +44,10 @@ import com.fourat.masar.core.designsystem.theme.MasarMotion
 import com.fourat.masar.core.designsystem.theme.MasarTheme
 import com.fourat.masar.core.designsystem.theme.NumeralFamily
 import com.fourat.masar.core.designsystem.theme.PlexFamily
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /*
  * Charts follow one set of rules: thin marks, 4 dp rounded data-ends anchored to the baseline,

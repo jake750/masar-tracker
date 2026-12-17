@@ -68,8 +68,8 @@ import com.fourat.masar.core.model.UnitSystem
 import com.fourat.masar.core.tracking.Polyline
 import com.fourat.masar.core.tracking.RouteSimulator
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(private val settings: SettingsRepository) : ViewModel() {

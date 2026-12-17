@@ -11,6 +11,7 @@ import kotlin.math.sqrt
 internal class AxisKalman(position: Double, variance: Double) {
     var p = position; private set
     var v = 0.0; private set
+
     // Covariance matrix [[pp, pv], [pv, vv]]
     private var pp = variance
     private var pv = 0.0

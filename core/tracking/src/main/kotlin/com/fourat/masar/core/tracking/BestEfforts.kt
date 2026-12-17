@@ -55,6 +55,7 @@ object BestEfforts {
     }
 
     private const val SHORT_GAP_MS = 30_000L
+
     /** m/s: slower than this across a long gap means the athlete was standing. */
     private const val MOVING_ACROSS_GAP = 0.5
 }

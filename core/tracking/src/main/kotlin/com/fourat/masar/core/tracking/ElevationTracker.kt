@@ -1,7 +1,7 @@
 package com.fourat.masar.core.tracking
 
-import kotlinx.serialization.Serializable
 import kotlin.math.abs
+import kotlinx.serialization.Serializable
 
 /**
  * GPS altitude wanders by several metres even when standing still, so a naive sum of positive

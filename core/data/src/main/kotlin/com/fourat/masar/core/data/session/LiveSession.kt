@@ -2,11 +2,11 @@ package com.fourat.masar.core.data.session
 
 import com.fourat.masar.core.model.LiveSession
 import com.fourat.masar.core.model.Sport
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** In-memory broadcast of the live session, written by the tracking service, read by UI, widget and watch sync. */
 @Singleton
@@ -28,8 +28,10 @@ interface SessionCommands {
     fun start(sport: Sport)
     fun pause()
     fun resume()
+
     /** Ends and saves the session. */
     fun finish()
+
     /** Ends without saving. */
     fun discard()
     fun heartRate(bpm: Int, timeMs: Long)

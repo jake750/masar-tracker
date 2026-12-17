@@ -1,16 +1,10 @@
 package com.fourat.masar.core.designsystem.component
 
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.isSpecified
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.SizeTransform
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -42,15 +36,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -59,7 +57,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import com.fourat.masar.core.designsystem.R
 import com.fourat.masar.core.designsystem.format.sportName
 import com.fourat.masar.core.designsystem.theme.LocalReducedMotion
@@ -102,26 +102,26 @@ fun RollingNumber(text: String, style: TextStyle, color: Color, modifier: Modifi
     val reduced = LocalReducedMotion.current
     // Numbers read left to right in Arabic too: lay the digit slots out LTR so "5.05" never flips.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-    Row(modifier.clearAndSetSemantics { contentDescription = description }) {
-        text.forEachIndexed { i, ch ->
-            AnimatedContent(
-                targetState = ch,
-                // Each digit rolls inside its own slot: clipped, short and without overshoot,
-                // because a number you read at a glance must never show two values at once.
-                modifier = Modifier.clipToBounds(),
-                transitionSpec = {
-                    if (reduced || !initialState.isDigit() || !targetState.isDigit()) {
-                        ContentTransform(fadeIn(tween(120)), fadeOut(tween(90)), sizeTransform = SizeTransform(clip = true))
-                    } else {
-                        (slideInVertically(tween(220, easing = MasarMotion.EmphasizedDecel)) { it } + fadeIn(tween(160)))
-                            .togetherWith(slideOutVertically(tween(180, easing = MasarMotion.EmphasizedDecel)) { -it } + fadeOut(tween(120)))
-                            .using(SizeTransform(clip = true))
-                    }
-                },
-                label = "digit$i",
-            ) { c -> Text(c.toString(), style = style, color = color) }
+        Row(modifier.clearAndSetSemantics { contentDescription = description }) {
+            text.forEachIndexed { i, ch ->
+                AnimatedContent(
+                    targetState = ch,
+                    // Each digit rolls inside its own slot: clipped, short and without overshoot,
+                    // because a number you read at a glance must never show two values at once.
+                    modifier = Modifier.clipToBounds(),
+                    transitionSpec = {
+                        if (reduced || !initialState.isDigit() || !targetState.isDigit()) {
+                            ContentTransform(fadeIn(tween(120)), fadeOut(tween(90)), sizeTransform = SizeTransform(clip = true))
+                        } else {
+                            (slideInVertically(tween(220, easing = MasarMotion.EmphasizedDecel)) { it } + fadeIn(tween(160)))
+                                .togetherWith(slideOutVertically(tween(180, easing = MasarMotion.EmphasizedDecel)) { -it } + fadeOut(tween(120)))
+                                .using(SizeTransform(clip = true))
+                        }
+                    },
+                    label = "digit$i",
+                ) { c -> Text(c.toString(), style = style, color = color) }
+            }
         }
-    }
     }
 }
 
@@ -189,7 +189,6 @@ fun GoalRing(
         content()
     }
 }
-
 
 fun sportIcon(sport: Sport): ImageVector = when (sport) {
     Sport.RUN -> Icons.AutoMirrored.Filled.DirectionsRun

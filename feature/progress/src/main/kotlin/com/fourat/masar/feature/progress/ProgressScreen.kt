@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.fourat.masar.core.data.repo.Weeks
 import com.fourat.masar.core.data.repo.WorkoutRepository
+import com.fourat.masar.core.designsystem.R as DsR
 import com.fourat.masar.core.designsystem.chart.BarChart
 import com.fourat.masar.core.designsystem.component.MasarCard
 import com.fourat.masar.core.designsystem.component.MetricBlock
@@ -65,11 +66,6 @@ import com.fourat.masar.core.model.Workout
 import com.fourat.masar.feature.activities.recordName
 import com.fourat.masar.feature.activities.recordValue
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -79,7 +75,11 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 import javax.inject.Inject
-import com.fourat.masar.core.designsystem.R as DsR
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 
 enum class Period { WEEK, MONTH, YEAR }
 

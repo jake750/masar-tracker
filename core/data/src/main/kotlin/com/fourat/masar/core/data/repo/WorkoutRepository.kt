@@ -9,10 +9,10 @@ import com.fourat.masar.core.model.Sport
 import com.fourat.masar.core.model.TrackPoint
 import com.fourat.masar.core.model.Workout
 import com.fourat.masar.core.tracking.BestEfforts
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 @Singleton
 class WorkoutRepository @Inject constructor(
@@ -106,5 +106,4 @@ class WorkoutRepository @Inject constructor(
         records.clear()
         workouts.all().sortedBy { it.startTimeMs }.forEach { w -> updateRecords(w.toModel(), points(w.id)) }
     }
-
 }

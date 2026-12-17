@@ -1,12 +1,5 @@
 package com.fourat.masar.feature.record.ui
 
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import com.fourat.masar.core.designsystem.component.cappedFontScale
-import com.fourat.masar.core.designsystem.format.Spoken
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -28,6 +21,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,6 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Flag
@@ -72,17 +67,22 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.fourat.masar.core.designsystem.R as DsR
 import com.fourat.masar.core.designsystem.component.ButtonTone
 import com.fourat.masar.core.designsystem.component.CircleIconButton
 import com.fourat.masar.core.designsystem.component.GpsPill
@@ -91,9 +91,11 @@ import com.fourat.masar.core.designsystem.component.MasarButton
 import com.fourat.masar.core.designsystem.component.MetricBlock
 import com.fourat.masar.core.designsystem.component.RollingNumber
 import com.fourat.masar.core.designsystem.component.SportSelector
+import com.fourat.masar.core.designsystem.component.cappedFontScale
 import com.fourat.masar.core.designsystem.component.pressScale
 import com.fourat.masar.core.designsystem.component.sportIcon
 import com.fourat.masar.core.designsystem.format.Formatters
+import com.fourat.masar.core.designsystem.format.Spoken
 import com.fourat.masar.core.designsystem.format.distanceUnit
 import com.fourat.masar.core.designsystem.format.elevationUnit
 import com.fourat.masar.core.designsystem.format.speedLabel
@@ -114,8 +116,6 @@ import com.fourat.masar.feature.record.R
 import com.fourat.masar.feature.record.permission.PermissionFlow
 import com.fourat.masar.feature.record.permission.RecordPermissions
 import kotlinx.coroutines.delay
-import androidx.hilt.navigation.compose.hiltViewModel
-import com.fourat.masar.core.designsystem.R as DsR
 
 @Composable
 fun RecordScreen(

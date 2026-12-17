@@ -1,8 +1,8 @@
 package com.fourat.masar.core.tracking
 
 import com.google.common.truth.Truth.assertThat
-import org.junit.Test
 import kotlin.random.Random
+import org.junit.Test
 
 class KalmanFilterTest {
     private val lat0 = 36.8345

@@ -3,12 +3,9 @@ package com.fourat.masar.feature.record.location
 import android.annotation.SuppressLint
 import android.content.Context
 import android.location.Location
-import android.os.Looper
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.Dispatchers
-import android.os.Build
 import android.location.altitude.AltitudeConverter
+import android.os.Build
+import android.os.Looper
 import android.os.SystemClock
 import com.fourat.masar.core.model.LatLng
 import com.fourat.masar.core.model.LocationSample
@@ -21,14 +18,17 @@ import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** Where fixes come from: real GPS, or the route simulator for demos and emulators. */
 interface LocationSource {
@@ -56,6 +56,7 @@ class SessionClock(notBeforeMs: Long = 0L) {
 @Singleton
 class FusedLocationSource @Inject constructor(@ApplicationContext private val context: Context) : LocationSource {
     private val client = LocationServices.getFusedLocationProviderClient(context)
+
     @Volatile private var clock = SessionClock()
 
     /** Called once per (restored) session before the first update. */

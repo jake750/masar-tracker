@@ -8,13 +8,13 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
+import com.fourat.masar.core.designsystem.R as DsR
 import com.fourat.masar.core.designsystem.format.Formatters
 import com.fourat.masar.core.model.LiveSession
 import com.fourat.masar.core.model.SessionStatus
 import com.fourat.masar.core.model.Sport
 import com.fourat.masar.core.model.UnitSystem
 import com.fourat.masar.feature.record.R
-import com.fourat.masar.core.designsystem.R as DsR
 
 internal object TrackingNotifications {
     const val CHANNEL = "recording"

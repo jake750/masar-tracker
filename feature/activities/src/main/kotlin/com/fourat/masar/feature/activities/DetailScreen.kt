@@ -25,11 +25,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -64,6 +64,7 @@ import androidx.lifecycle.viewModelScope
 import com.fourat.masar.core.data.export.GpxExporter
 import com.fourat.masar.core.data.health.HealthConnectManager
 import com.fourat.masar.core.data.repo.WorkoutRepository
+import com.fourat.masar.core.designsystem.R as DsR
 import com.fourat.masar.core.designsystem.chart.AreaChart
 import com.fourat.masar.core.designsystem.chart.Meter
 import com.fourat.masar.core.designsystem.chart.thin
@@ -91,12 +92,6 @@ import com.fourat.masar.core.model.UnitSystem
 import com.fourat.masar.core.model.Workout
 import com.fourat.masar.core.model.WorkoutSource
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -105,7 +100,12 @@ import java.util.Locale
 import javax.inject.Inject
 import kotlin.math.cos
 import kotlin.math.sin
-import com.fourat.masar.core.designsystem.R as DsR
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 data class DetailState(
     val workout: Workout? = null,
@@ -226,9 +226,12 @@ fun DetailScreen(onBack: () -> Unit, celebrate: Boolean = false, vm: DetailViewM
                     PaceChart(chartPts, w, units)
                     if (chartPts.any { it.heartRate != null }) {
                         Spacer(Modifier.height(24.dp))
-                        SectionHeader(stringResource(R.string.heart_chart), trailing = if (state.borrowedHr) {
-                            { Text(stringResource(R.string.hc_hr_borrowed), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceMuted) }
-                        } else null)
+                        SectionHeader(
+                            stringResource(R.string.heart_chart),
+                            trailing = if (state.borrowedHr) {
+                                { Text(stringResource(R.string.hc_hr_borrowed), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceMuted) }
+                            } else null,
+                        )
                         HeartChart(chartPts, units)
                     }
                 }

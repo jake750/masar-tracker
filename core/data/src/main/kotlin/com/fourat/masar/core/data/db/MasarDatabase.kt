@@ -9,8 +9,11 @@ import com.fourat.masar.core.model.WorkoutSource
 
 class Converters {
     @TypeConverter fun sportToString(s: Sport) = s.name
+
     @TypeConverter fun stringToSport(s: String) = Sport.valueOf(s)
+
     @TypeConverter fun sourceToString(s: WorkoutSource) = s.name
+
     @TypeConverter fun stringToSource(s: String) = WorkoutSource.valueOf(s)
 }
 

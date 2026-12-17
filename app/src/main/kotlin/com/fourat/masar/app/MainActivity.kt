@@ -20,11 +20,11 @@ import com.fourat.masar.core.data.session.LiveSessionBus
 import com.fourat.masar.core.designsystem.theme.MasarTheme
 import com.fourat.masar.feature.record.service.TrackingController
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /** What an incoming intent asks the UI to do. Consumed once by the nav host. */
 sealed interface LaunchAction {
@@ -36,8 +36,11 @@ sealed interface LaunchAction {
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
     @Inject lateinit var settingsRepo: SettingsRepository
+
     @Inject lateinit var activeSession: ActiveSessionStore
+
     @Inject lateinit var controller: TrackingController
+
     @Inject lateinit var bus: LiveSessionBus
 
     private val pending = mutableStateOf<LaunchAction?>(null)
@@ -111,6 +114,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_OPEN_RECORD = "open_record" // matches TrackingNotifications
         const val EXTRA_START = "start_recording"
+
         /** Non-exported alias: the only component whose EXTRA_START is honoured. */
         const val START_ALIAS = "com.fourat.masar.app.StartRecording"
 

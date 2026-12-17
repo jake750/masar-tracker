@@ -17,6 +17,7 @@ import com.fourat.masar.core.tracking.SamplingRequest
 import com.fourat.masar.feature.record.location.FusedLocationSource
 import com.fourat.masar.feature.record.service.TrackingController
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,7 +26,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class GpsPreview(val accuracy: Float? = null, val location: LatLng? = null)
 
