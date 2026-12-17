@@ -29,8 +29,8 @@ All screenshots come from the debug build on an Android 14 emulator, recording t
 
 ## What it does
 
-- **Recording that survives real life.** Foreground location service, GPS smoothing, auto-pause at traffic lights, lock against pocket taps, hold-to-finish, spoken splits. If Android or an aggressive OEM task killer ends the process, the recording is restored from a Room checkpoint and continues.
-- **GPS maths you can trust.** A Kalman filter in a local metric projection, jump rejection, a zero-velocity update for standing still and an accuracy-aware step size. Covered by 33 JVM unit tests against a simulated noisy route with known ground truth.
+- **Recording that survives real life.** Foreground location service, GPS smoothing, auto-pause at traffic lights, lock against pocket taps, hold-to-finish, spoken splits. If Android or an aggressive OEM task killer ends the process, the recording is restored from a Room checkpoint and continues; a session that was dead for hours is saved as it was, never silently dropped.
+- **GPS maths you can trust.** A Kalman filter in a local metric projection, jump rejection, a zero-velocity update for standing still and an accuracy-aware step size. Tested on the JVM against a simulated noisy route with known ground truth, and against field scenarios from an independent review (multipath bursts, a 3-hour outage, tunnels, standing still).
 - **History and progress.** Month-grouped history with route thumbnails, a detail screen with a pace-gradient map, split bars and elevation / pace / heart-rate charts with scrubbing, week/month/year totals and personal records (fastest 1 km, 5 km, 10 km, half, longest, biggest climb…) found inside every activity.
 - **Weekly goal and challenges.** A goal ring on the home screen; friendly weekly challenges shared as links, with no accounts and no server.
 - **Health Connect.** Each workout is written with route, distance, climb, calories and heart rate; heart rate is read back for workouts recorded without a sensor.
@@ -77,7 +77,7 @@ Stack: Kotlin 2.2, Jetpack Compose with Material 3 and a custom theme, Hilt, Roo
 
 ## How it was verified
 
-- **Unit tests** (`./gradlew :core:tracking:test testDebugUnitTest`, run in CI on every push): GPS filtering against a noisy simulated route (within 3 % of true distance, where raw summing is far off), auto-pause, manual pause, splits and best efforts, elevation hysteresis, process-death restore, out-of-order fixes, the permission flow (Robolectric + Compose UI test), challenge links and formatters.
+- **86 unit tests** (`./gradlew :core:tracking:test testDebugUnitTest`, run in CI on every push with ktlint and Android lint): GPS filtering against a noisy simulated route (within 3 % of true distance, where raw summing is far off), the review's field scenarios (re-seed after a multipath burst, a 3-hour outage, tunnels and stops in best efforts, stale heart rate), auto-pause, manual pause, splits, elevation hysteresis, process-death restore and the restore policy, out-of-order fixes, Room DAOs and the save transaction, personal records after a delete, the Health Connect queue, challenge links (including a compression bomb and malformed links), weeks across DST and time zones, route drawing across pauses, and Compose UI tests (Robolectric) for the permission flow, the live bar and screen-reader labels.
 - **On an Android 14 emulator**: onboarding and one-at-a-time permissions; a full simulated 5 km run (foreground service of type `location`, live notification, splits, map); pause, hold-to-finish, save, three new personal records; summary with splits, elevation, pace and heart-rate charts; GPX export through the share sheet (valid GPX 1.1 with per-point heart rate); history, progress, goals, challenge create and invite; settings; Arabic RTL and dark mode.
 - **Process death**: the app process was killed (`kill -9`) in the middle of a recording; Android restarted the sticky service, the engine restored its checkpoint and the run continued and saved with consistent distance, time and pace.
 - **Not verified on a device**: the Wear OS app (built and compiled, no watch emulator on this machine) and the Health Connect write (the permission sheet opens with the right data types, but the system Health Connect app stopped responding on the overloaded emulator).
@@ -104,7 +104,7 @@ Requirements: JDK 17 and the Android SDK (platform 36).
 
 **Demo without walking around:** Settings → *Simulated GPS* records a realistic run around a 4.4 km loop in Tunis (noise, multipath jumps, a weak-signal stretch and a traffic-light stop), through the same engine as real GPS.
 
-Release APKs for phone and watch are built and signed by GitHub Actions on every push to `main`; bumping `masar.versionName` in `gradle.properties` publishes a release. Signing keys live only in repository secrets (`scripts/setup-signing.ps1` creates and uploads them).
+Release builds are made and signed by GitHub Actions on every push to `main`: one phone APK per CPU (`arm64-v8a` fits almost every phone), a universal APK, the AAB for Play, and the Wear APK. Bumping `masar.versionName` in `gradle.properties` publishes a release. Signing keys live only in repository secrets (`scripts/setup-signing.ps1` creates and uploads them).
 
 ## Credits
 

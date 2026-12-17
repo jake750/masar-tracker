@@ -20,10 +20,10 @@ Built autonomously; each choice below was made without a check-in, so the reason
 - **Accuracy-aware minimum step** `max(sport.minStep, accuracy × 0.75)` before distance accumulates. GPS zig-zag adds about σ²/(2·step) per step, so the step grows when accuracy is poor.
 - **Auto-pause** uses Doppler speed with hysteresis (pause below the sport's threshold after a delay, resume above a higher one) and stops moving time retroactively from when the slowdown began.
 - **Elevation** is smoothed (EMA) with a 3 m hysteresis before it counts as gain; raw GPS altitude otherwise doubles the climb.
-- Tests: 33 unit tests on the route simulator's noisy loop (distance within a few percent of truth, stationary jitter removed, multipath jumps rejected, auto-pause triggers, splits interpolated, process-death restore).
+- Tests: unit tests on the route simulator's noisy loop (distance within a few percent of truth, stationary jitter removed, multipath jumps rejected, auto-pause triggers, splits interpolated, process-death restore).
 
 ## Reliability
-- **Foreground service, type `location`**, a partial wake lock capped at 6 h, `START_STICKY`, and a Room checkpoint every few seconds. After process death the service (or the next app launch) restores the engine state from Room and bridges the gap, counting the gap distance only when it is physically plausible.
+- **Foreground service, type `location`**, a partial wake lock (2 h, re-armed hourly while recording), `START_STICKY`, and a Room checkpoint every few seconds. After process death the service (or the next app launch) restores the engine state from Room. A gap of up to 60 s is bridged when the implied speed is plausible; a longer one starts a new segment and adds no distance or time. A session silent for over 2 h is saved as it was instead of resumed.
 - **Battery-aware sampling:** 1 s for rides, 1–3 s on foot depending on the GPS mode and battery saver; slower when auto-paused.
 - **Android 12+ refuses background foreground-service starts** (e.g. a watch command while the app is closed). The controller catches it and posts a one-tap "start on phone" notification instead of failing silently.
 - **OEM killers:** the settings screen links to dontkillmyapp.com and asks for the battery-optimisation exemption, explaining why.
@@ -63,3 +63,45 @@ Built autonomously; each choice below was made without a check-in, so the reason
 - **Numbers are laid out LTR with Western digits in Arabic.** Rolling digits sit in their own LTR row, and string templates take `%s` with Kotlin-formatted numbers, so "5.05" never flips or switches digit sets between screens.
 - **Rolling numbers are clipped and short (220 ms, no overshoot).** At a glance a number must never show two values at once; the bouncy overshoot stays on buttons and sheets.
 - **String keys are unique per module.** Android merges resources by name, so two modules both defining `empty_title` silently showed the wrong text on one screen.
+
+## Independent review fixes (2026-12-17)
+An outside review drove the compiled engine with field scenarios (multipath bursts, a 3-hour outage, tunnels, standing still). Each tracking bug became a unit test in `FieldScenariosTest`, `RestorePolicyTest` or `BestEffortsAndPolicyTest` before it was fixed.
+
+**Tracking**
+- **A re-seed is counted once, and only as far as you could have gone.** After four rejected fixes the filter re-seeds; the jump now adds the shorter of the straight line and current speed × gap. A 600 m route with a multipath burst measured 1067 m; it now stays within 30 m.
+- **An outage is a gap, not a long run.** Restoring closes the moving stretch at the checkpoint. The first fix after it is bridged only if it comes within 60 s and the implied speed is plausible; otherwise a new segment starts and the gap adds no distance and no moving time (a 3-hour outage used to add 3.3 km and 3 h 10 min).
+- **Best efforts count moving time only.** A gap over 30 s counts only if the distance covered across it shows movement (≥ 0.5 m/s); a café stop or an auto-pause no longer makes a "fastest 5 km".
+- **Sensors expire.** Heart rate and cadence older than 10 s read as absent, and heart rate is averaged only while recording, not while paused.
+- **Standing still with Doppler speed stays under 10 m in 10 min** with auto-pause off (it was 49 m): stationary fixes no longer commit on the time rule. Known limit, logged rather than hidden: fixes with no Doppler speed at all (rare on phones, common in emulators) still drift, about 290 m in the same 10-minute probe.
+
+**Recorder lifecycle**
+- **Finish is idempotent.** A finishing flag is set synchronously, the tick loop and GPS are cancelled before saving, and a FINISHED state is never checkpointed, so the save transaction can't be undone by a late tick (the old race left a stuck notification and blocked the next start). A second Finish from watch and phone is ignored.
+- **Nothing interrupted is dropped silently.** At start-up a recent unfinished checkpoint continues; one older than 2 h (or finished) is saved as it was at the checkpoint, or dropped if under 100 m, with a notification either way (`RestorePolicy`). A tap on Start while an interrupted run waits continues it instead of discarding it.
+- **A monotonic session clock.** Fix and tick times come from `elapsedRealtimeNanos` mapped onto an epoch anchor taken at start; an NTP correction or a time-zone change can no longer rewind moving time or drop every fix after it.
+- **Auto-start happens once per screen.** The widget/watch start request is consumed through `SavedStateHandle`, so Discard (or a too-short save) no longer starts a new recording by itself.
+- **Notification follows the state:** Pause while recording or auto-paused; Resume + Finish while paused; a chronometer only while moving; reposted only when something visible changes (at most every 5 s) instead of every second.
+- **Battery:** GPS is off during a manual pause; with the screen off and no spoken splits, fixes are batched (`setMaxUpdateDelayMillis`, up to 15 s); the wake lock is bounded to 2 h and re-armed hourly while recording instead of a fixed 6 h.
+- **Saved titles are localised** ("جري صباحي", "Evening ride") from string resources.
+
+**Security, privacy and data**
+- **No silent GPS start from outside.** `masar://record` (with or without `?start=1`) only opens the recorder. The start-now extra is honoured only through a non-exported activity alias that the widget and the watch prompt use.
+- **Challenge links are bounded:** at most 64 KB before and after decompression (a few hundred bytes can no longer inflate into megabytes) and at most 50 members.
+- **Health Connect is honest:** simulated workouts are never written; every record has a client id `masar-<id>-<kind>` with a version, so a retried sync replaces instead of duplicating, and deleting a workout in Masar deletes its records there. `READ_EXERCISE` was dropped (it only fed a counter in Settings). The rationale link opens a real privacy screen, not the home screen.
+- **Backups:** the workout database goes to the cloud only when the backup is end-to-end encrypted (`clientSideEncryption`, `disableIfNoEncryptionCapabilities`); a phone-to-phone transfer carries everything. An in-progress session restored from a backup is days old, so it is saved or dropped, never resumed.
+- **Altitude is above sea level on Android 14+** (`AltitudeConverter`); GNSS altitude is height above the WGS84 ellipsoid, which differs from sea level by tens of metres. Older Android versions keep the ellipsoidal value (gain and loss are unaffected; only the absolute altitude is offset).
+
+**Watch, widget, performance**
+- **The watch follows the session, not its screen.** A `WearableListenerService` receives the phone's live DataItem and starts or stops heart-rate measuring with the watch screen off or the app closed; the heart-rate service also watches the session and stops on finish.
+- **No urgent Data Layer write every second.** Status changes go out at once; numbers at most every 3 s and only while a Masar watch (`masar_watch` capability) is reachable.
+- **Widget data is collected inside the Glance composition,** and a daily refresh just after midnight rolls the weekly total over (Glance widgets have no update period).
+- **The live route reads only new points**: Room observes a `COUNT/MIN` query and the store appends what was inserted since, instead of re-reading the whole track on every fix.
+
+**Accessibility and UX**
+- Status changes (Recording → Auto-paused) are a polite live region; times read in words ("12 minutes, 34 seconds", ICU `MeasureFormat`); metrics are one node with their label.
+- `onSurfaceFaint` is for icons and guides only and now meets 3:1 on every surface (light `#767E82`, dark `#7E878D`); text that used it moved to `onSurfaceMuted` (≥ 4.5:1).
+- Display numerals grow with the font size up to 1.3×, and the hero distance shrinks to fit the width ("123.45" on a long ride no longer clips).
+- The streak survives the start of a week until that week ends; external links (Play Store, dontkillmyapp) can't crash when nothing handles them; the follow map stops re-centring once you pan and offers a "back to my position" button; the route breaks at pauses and is coloured by ~240 pieces instead of a 24-stop gradient; the live bar shows the state in words and a chevron, not a pause glyph; approximate-only location gets its own explanation.
+
+**Build and CI**
+- Release APKs are split per CPU (MapLibre's native libraries are most of the 54 MB universal APK) plus a universal APK; CI also builds the AAB.
+- CI runs ktlint (the standalone CLI; rules in `.editorconfig`) and Android lint with a baseline for issues that predate it; new lint errors fail the build. The ktlint Gradle plugin was tried first and dropped: it pulls code generation for every variant into its task graph, which took over 40 minutes on the development laptop.
