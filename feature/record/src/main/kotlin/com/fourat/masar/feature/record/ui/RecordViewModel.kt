@@ -1,5 +1,6 @@
 package com.fourat.masar.feature.record.ui
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fourat.masar.core.data.repo.SettingsRepository
@@ -35,6 +36,7 @@ class RecordViewModel @Inject constructor(
     private val settingsRepo: SettingsRepository,
     store: ActiveSessionStore,
     private val fused: FusedLocationSource,
+    private val savedState: SavedStateHandle,
 ) : ViewModel() {
     val live: StateFlow<LiveSession> = bus.state
     val saved: StateFlow<SavedSession?> = bus.lastSaved
@@ -70,6 +72,17 @@ class RecordViewModel @Inject constructor(
         viewModelScope.launch { controller.start(sport, settingsRepo.current().simulateGps) }
     }
 
+    /**
+     * The widget's / watch's start request, honoured once per screen. The route keeps `auto=true`,
+     * so without this a Discard (or "too short") would land back on the start screen and start a
+     * new recording at once. Survives process death through the saved state.
+     */
+    fun autoStartOnce() {
+        if (savedState.get<Boolean>(KEY_AUTO_STARTED) == true) return
+        savedState[KEY_AUTO_STARTED] = true
+        startFromSaved()
+    }
+
     /** Widget / deep-link start: reads the stored settings, not the possibly not-yet-loaded state. */
     fun startFromSaved() {
         stopPreview()
@@ -83,4 +96,6 @@ class RecordViewModel @Inject constructor(
     fun consumeSaved() = bus.saved(null)
 
     override fun onCleared() { stopPreview() }
+
+    private companion object { const val KEY_AUTO_STARTED = "auto_started" }
 }

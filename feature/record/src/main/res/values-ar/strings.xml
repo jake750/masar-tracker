@@ -58,4 +58,19 @@
 
     <string name="announce_split">%1$s %2$s. الإيقاع %3$s دقائق و%4$s ثانية.</string>
     <string name="announce_split_speed">%1$s %2$s. %3$s في الساعة.</string>
+    <string name="notif_finish">إنهاء</string>
+    <string name="notif_saved_interrupted_title">حُفظ نشاطك</string>
+    <string name="notif_saved_interrupted_body">توقف التسجيل عندما أغلق أندرويد تطبيق مسار، فحُفظ النشاط كما كان في تلك اللحظة.</string>
+    <string name="title_run_morning">جري صباحي</string>
+    <string name="title_run_afternoon">جري بعد الظهر</string>
+    <string name="title_run_evening">جري مسائي</string>
+    <string name="title_run_night">جري ليلي</string>
+    <string name="title_ride_morning">ركوب دراجة صباحي</string>
+    <string name="title_ride_afternoon">ركوب دراجة بعد الظهر</string>
+    <string name="title_ride_evening">ركوب دراجة مسائي</string>
+    <string name="title_ride_night">ركوب دراجة ليلي</string>
+    <string name="title_walk_morning">مشي صباحي</string>
+    <string name="title_walk_afternoon">مشي بعد الظهر</string>
+    <string name="title_walk_evening">مشي مسائي</string>
+    <string name="title_walk_night">مشي ليلي</string>
 </resources>

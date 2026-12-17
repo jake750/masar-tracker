@@ -151,7 +151,7 @@ private fun PreStart(vm: RecordViewModel, sport: Sport, simulate: Boolean, autoP
             try { kotlinx.coroutines.awaitCancellation() } finally { vm.stopPreview() }
         }
     }
-    LaunchedEffect(autoStart, permissionsDone) { if (autoStart && permissionsDone) vm.startFromSaved() }
+    LaunchedEffect(autoStart, permissionsDone) { if (autoStart && permissionsDone) vm.autoStartOnce() }
     val signal = if (simulate) GpsSignal.STRONG else GpsSignal.from(preview.accuracy)
 
     Box(Modifier.fillMaxSize()) {

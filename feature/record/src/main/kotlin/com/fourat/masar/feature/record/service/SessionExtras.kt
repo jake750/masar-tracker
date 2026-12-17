@@ -6,6 +6,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -46,9 +47,14 @@ internal class CadenceMeter(context: Context) : SensorEventListener {
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
-    /** null when there is not enough data yet. */
+    private companion object { const val STALE_MS = 10_000L }
+
+    /** null when there is not enough data yet, 0 once no step has arrived for [STALE_MS]. */
     fun cadence(): Int? {
         if (window.size < 2) return null
+        // The step counter only reports when steps happen: a stopped runner sends nothing, so the
+        // last window would otherwise be reported forever.
+        if (SystemClock.elapsedRealtime() - window.last.first > STALE_MS) return 0
         val (t0, s0) = window.first
         val (t1, s1) = window.last
         val dt = (t1 - t0) / 60_000.0

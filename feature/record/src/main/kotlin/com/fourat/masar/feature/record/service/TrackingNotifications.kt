@@ -60,10 +60,10 @@ internal object TrackingNotifications {
                 else -> DsR.string.unit_mph
             },
         )
-        val recording = s.status == SessionStatus.RECORDING || s.status == SessionStatus.ACQUIRING
+        val ticking = s.status == SessionStatus.RECORDING
         val text = when (s.status) {
             SessionStatus.PAUSED -> context.getString(R.string.notif_paused) + " · " + Formatters.duration(s.movingTimeMs)
-            SessionStatus.AUTO_PAUSED -> context.getString(R.string.record_status_auto_paused)
+            SessionStatus.AUTO_PAUSED -> context.getString(R.string.record_status_auto_paused) + " · " + Formatters.duration(s.movingTimeMs)
             SessionStatus.ACQUIRING -> context.getString(R.string.record_status_acquiring)
             else -> Formatters.primarySpeed(s.sport, s.currentSpeed, units) + " " + paceUnit + "  ·  " +
                 s.heartRate?.let { "$it ${context.getString(DsR.string.unit_bpm)}" }.orEmpty()
@@ -80,13 +80,18 @@ internal object TrackingNotifications {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openApp(context))
             .setColor(0xFFD4FF3A.toInt())
-        if (recording) {
-            // The system chronometer ticks the moving time without waking us every second.
-            b.setUsesChronometer(true).setShowWhen(true).setWhen(nowMs - s.movingTimeMs)
-            b.addAction(0, context.getString(R.string.record_pause), serviceAction(context, TrackingService.ACTION_PAUSE, 10))
-        } else {
-            b.setUsesChronometer(false).setShowWhen(false)
-            b.addAction(0, context.getString(R.string.record_resume), serviceAction(context, TrackingService.ACTION_RESUME, 11))
+        // The system chronometer ticks the moving time without waking us every second; it only runs
+        // while the moving clock does.
+        if (ticking) b.setUsesChronometer(true).setShowWhen(true).setWhen(nowMs - s.movingTimeMs)
+        else b.setUsesChronometer(false).setShowWhen(false)
+        when (s.status) {
+            SessionStatus.PAUSED -> {
+                b.addAction(0, context.getString(R.string.record_resume), serviceAction(context, TrackingService.ACTION_RESUME, 11))
+                // Finishing stays a deliberate hold on the record screen; the button takes you there.
+                b.addAction(0, context.getString(R.string.notif_finish), openApp(context))
+            }
+            SessionStatus.FINISHED, SessionStatus.IDLE -> Unit
+            else -> b.addAction(0, context.getString(R.string.record_pause), serviceAction(context, TrackingService.ACTION_PAUSE, 10))
         }
         return b.build()
     }

@@ -32,11 +32,31 @@ interface LocationSource {
     fun updates(request: SamplingRequest): Flow<LocationSample>
 }
 
+/**
+ * Session time: epoch milliseconds that advance with the monotonic clock. A user (or the network)
+ * setting the wall clock back mid-run would otherwise make every later fix look older than the
+ * last one, and the engine would refuse them all. [notBeforeMs] anchors a restored session after
+ * its checkpoint even if the wall clock moved backwards while the process was dead.
+ */
+class SessionClock(notBeforeMs: Long = 0L) {
+    private val anchorElapsed = SystemClock.elapsedRealtime()
+    private val anchorWall = maxOf(System.currentTimeMillis(), notBeforeMs)
+
+    fun now(): Long = anchorWall + (SystemClock.elapsedRealtime() - anchorElapsed)
+
+    /** The session time of an event stamped on the monotonic clock (Location.elapsedRealtimeNanos). */
+    fun ofElapsedNanos(nanos: Long): Long = anchorWall + (nanos / 1_000_000 - anchorElapsed)
+}
+
 @Singleton
 class FusedLocationSource @Inject constructor(@ApplicationContext context: Context) : LocationSource {
     private val client = LocationServices.getFusedLocationProviderClient(context)
+    @Volatile private var clock = SessionClock()
 
-    override fun now(): Long = System.currentTimeMillis()
+    /** Called once per (restored) session before the first update. */
+    fun startClock(notBeforeMs: Long = 0L) { clock = SessionClock(notBeforeMs) }
+
+    override fun now(): Long = clock.now()
 
     @SuppressLint("MissingPermission") // callers check ACCESS_FINE_LOCATION first
     override fun updates(request: SamplingRequest): Flow<LocationSample> = callbackFlow {
@@ -47,10 +67,11 @@ class FusedLocationSource @Inject constructor(@ApplicationContext context: Conte
             .setMinUpdateIntervalMillis(request.minIntervalMs)
             .setMinUpdateDistanceMeters(request.minDistanceM)
             .setWaitForAccurateLocation(false)
+            .setMaxUpdateDelayMillis(request.maxDelayMs)
             .build()
         val callback = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
-                result.locations.forEach { trySend(it.toSample()) }
+                result.locations.forEach { trySend(it.toSample(clock)) }
             }
         }
         client.requestLocationUpdates(req, callback, Looper.getMainLooper())
@@ -62,13 +83,12 @@ class FusedLocationSource @Inject constructor(@ApplicationContext context: Conte
 }
 
 /**
- * Stamps a fix with wall-clock time derived from its age on the monotonic clock, so a phone whose
- * clock disagrees with GPS time still gets consistent moving times.
+ * Stamps a fix on the session clock from its monotonic timestamp, so neither GPS time nor a wall
+ * clock change can reorder fixes.
  */
-internal fun Location.toSample(): LocationSample {
-    val ageMs = (SystemClock.elapsedRealtimeNanos() - elapsedRealtimeNanos) / 1_000_000
+internal fun Location.toSample(clock: SessionClock): LocationSample {
     return LocationSample(
-        timeMs = System.currentTimeMillis() - ageMs.coerceAtLeast(0),
+        timeMs = clock.ofElapsedNanos(elapsedRealtimeNanos),
         latitude = latitude,
         longitude = longitude,
         accuracy = if (hasAccuracy()) accuracy else 50f,
@@ -89,12 +109,12 @@ class SimulatedLocationSource(
     /** Where the virtual clock starts. A restored sped-up session passes its checkpoint time, which can be ahead of the wall clock. */
     virtualStartMs: Long = System.currentTimeMillis(),
 ) : LocationSource {
-    private val wallStart = System.currentTimeMillis()
-    private val virtualStart = maxOf(wallStart, virtualStartMs)
+    private val elapsedStart = SystemClock.elapsedRealtime()
+    private val virtualStart = maxOf(System.currentTimeMillis(), virtualStartMs)
     private val iterator = RouteSimulator(sport = sport, laps = if (sport == Sport.RIDE) 3.0 else 1.2)
         .samples(virtualStart + 1_500, 1_000, fromDistance).iterator()
 
-    override fun now(): Long = virtualStart + ((System.currentTimeMillis() - wallStart) * speedFactor).toLong()
+    override fun now(): Long = virtualStart + ((SystemClock.elapsedRealtime() - elapsedStart) * speedFactor).toLong()
 
     override fun updates(request: SamplingRequest): Flow<LocationSample> = flow {
         while (iterator.hasNext()) {

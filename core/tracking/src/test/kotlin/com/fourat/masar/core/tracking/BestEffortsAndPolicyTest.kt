@@ -42,6 +42,15 @@ class BestEffortsAndPolicyTest {
         assertThat(charging.intervalMs).isEqualTo(normal.intervalMs)
     }
 
+    @Test fun `gps is off during a manual pause and batches with the screen off`() {
+        assertThat(SamplingPolicy.needsGps(SessionStatus.PAUSED)).isFalse()
+        assertThat(SamplingPolicy.needsGps(SessionStatus.AUTO_PAUSED)).isTrue()
+        val pocket = SamplingPolicy.choose(Sport.RUN, GpsMode.BALANCED, SessionStatus.RECORDING, 80, false, false, screenOn = false, liveFeedback = false)
+        val spoken = SamplingPolicy.choose(Sport.RUN, GpsMode.BALANCED, SessionStatus.RECORDING, 80, false, false, screenOn = false, liveFeedback = true)
+        assertThat(pocket.maxDelayMs).isGreaterThan(0)
+        assertThat(spoken.maxDelayMs).isEqualTo(0)
+    }
+
     @Test fun `rides always sample at 1 Hz unless the battery is low`() {
         assertThat(SamplingPolicy.choose(Sport.RIDE, GpsMode.BALANCED, SessionStatus.RECORDING, 50, false, false).intervalMs).isEqualTo(1_000)
     }

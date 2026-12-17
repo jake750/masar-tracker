@@ -58,4 +58,19 @@
 
     <string name="announce_split">%1$s %2$s. Pace %3$s minutes %4$s seconds.</string>
     <string name="announce_split_speed">%1$s %2$s. %3$s per hour.</string>
+    <string name="notif_finish">Finish</string>
+    <string name="notif_saved_interrupted_title">Your activity was saved</string>
+    <string name="notif_saved_interrupted_body">Recording stopped when Android closed Masar, so it was saved as it was at that moment.</string>
+    <string name="title_run_morning">Morning Run</string>
+    <string name="title_run_afternoon">Afternoon Run</string>
+    <string name="title_run_evening">Evening Run</string>
+    <string name="title_run_night">Night Run</string>
+    <string name="title_ride_morning">Morning Ride</string>
+    <string name="title_ride_afternoon">Afternoon Ride</string>
+    <string name="title_ride_evening">Evening Ride</string>
+    <string name="title_ride_night">Night Ride</string>
+    <string name="title_walk_morning">Morning Walk</string>
+    <string name="title_walk_afternoon">Afternoon Walk</string>
+    <string name="title_walk_evening">Evening Walk</string>
+    <string name="title_walk_night">Night Walk</string>
 </resources>
