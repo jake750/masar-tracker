@@ -1,6 +1,5 @@
 package com.fourat.masar.core.map
 
-import android.content.Context
 import android.graphics.Color as AColor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -75,10 +74,6 @@ private const val LAYER_CASING = "masar-route-casing"
 private const val LAYER_LINE = "masar-route-line"
 private const val LAYER_ENDS = "masar-ends"
 
-private fun ensureMapLibre(context: Context) {
-    MapLibre.getInstance(context.applicationContext)
-}
-
 /**
  * @param speeds optional per-point speeds; when given the line is coloured slow→fast.
  * @param segments optional per-point segment ids: the line breaks between segments (pauses,
@@ -106,7 +101,7 @@ fun RouteMap(
     val density = LocalDensity.current
     val padPx = with(density) { edgePadding.roundToPx() }
     val bottomPx = with(density) { bottomInset.roundToPx() }
-    remember { ensureMapLibre(context) }
+    remember { MapLibre.getInstance(context.applicationContext) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     // FOLLOW keeps the runner centred until they pan the map themselves; then it stays where
