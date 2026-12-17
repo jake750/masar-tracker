@@ -101,7 +101,9 @@ class ChallengeRepository @Inject constructor(private val db: MasarDatabase) {
         val payload = unpack(path.substringAfter('/', "")) ?: return Imported.Invalid
         return when (kind) {
             "challenge" -> {
-                val incoming = runCatching { json.decodeFromString(Challenge.serializer(), payload) }.getOrNull() ?: return Imported.Invalid
+                val incoming = runCatching { json.decodeFromString(Challenge.serializer(), payload) }.getOrNull()
+                    ?.takeIf { it.members.size <= MAX_MEMBERS && it.id.length <= 64 && it.title.length <= 80 }
+                    ?: return Imported.Invalid
                 val existing = get(incoming.id)
                 val mergedMembers = merge(existing?.members.orEmpty(), incoming.members.filter { it.name != me })
                 val mine = existing?.members?.firstOrNull { it.isMe } ?: ChallengeMember(me, 0.0, nowMs, isMe = true)
@@ -110,10 +112,13 @@ class ChallengeRepository @Inject constructor(private val db: MasarDatabase) {
                 Imported.Joined(c)
             }
             "progress" -> {
-                val card = runCatching { json.decodeFromString(ProgressCard.serializer(), payload) }.getOrNull() ?: return Imported.Invalid
+                val card = runCatching { json.decodeFromString(ProgressCard.serializer(), payload) }.getOrNull()
+                    ?.takeIf { it.name.length <= 40 && it.value.isFinite() && it.value >= 0 }
+                    ?: return Imported.Invalid
                 val c = get(card.challengeId) ?: return Imported.UnknownChallenge
                 if (card.name == me) return Imported.Progress(c, card.name)
                 val merged = merge(c.members, listOf(ChallengeMember(card.name, card.value, card.updatedAtMs)))
+                if (merged.size > MAX_MEMBERS) return Imported.Invalid
                 val updated = c.copy(members = merged)
                 save(updated)
                 Imported.Progress(updated, card.name)
@@ -133,9 +138,28 @@ class ChallengeRepository @Inject constructor(private val db: MasarDatabase) {
             return Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
         }
 
+        /** Largest decompressed payload accepted from a link: a real one is well under 2 KB. */
+        const val MAX_PAYLOAD_BYTES = 64 * 1024
+        const val MAX_MEMBERS = 50
+
+        /**
+         * Decodes a link payload. Links come from anyone, so the input is capped before and after
+         * decompression: a small "zip bomb" link cannot inflate into memory.
+         */
         fun unpack(s: String): String? = runCatching {
+            if (s.length > MAX_PAYLOAD_BYTES) return null
             val bytes = Base64.decode(s, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
-            GZIPInputStream(ByteArrayInputStream(bytes)).use { it.readBytes().decodeToString() }
+            GZIPInputStream(ByteArrayInputStream(bytes)).use { input ->
+                val out = ByteArrayOutputStream()
+                val buf = ByteArray(4096)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    if (out.size() > MAX_PAYLOAD_BYTES) return null
+                }
+                out.toByteArray().decodeToString()
+            }
         }.getOrNull()
     }
 }

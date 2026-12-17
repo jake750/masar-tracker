@@ -20,4 +20,14 @@
     <string name="w_paused">متوقف</string>
     <string name="w_km">كم</string>
     <string name="w_mi">ميل</string>
+    <string name="privacy_title">بياناتك</string>
+    <string name="privacy_back">رجوع</string>
+    <string name="privacy_location_title">الموقع</string>
+    <string name="privacy_location_body">يستخدم مسار الموقع الدقيق أثناء التسجيل فقط، لقياس المسافة والسرعة ومسارك. لا يطلب الموقع في الخلفية أبدًا: يعمل التسجيل خدمةً ظاهرة مع إشعار. تُحفظ المسارات على هذا الهاتف.</string>
+    <string name="privacy_health_title">Health Connect</string>
+    <string name="privacy_health_body">عند ربط Health Connect يكتب مسار كل نشاط منتهٍ (النوع والوقت والمسافة والصعود والسعرات والمسار والنبض) لتراه تطبيقات الصحة الأخرى، ويقرأ النبض لوقت نشاط سُجّل دون حساس. لا تُكتب الأنشطة المحاكاة أبدًا. يمكنك سحب الإذن في أي وقت من Health Connect.</string>
+    <string name="privacy_sharing_title">المشاركة</string>
+    <string name="privacy_sharing_body">لا حسابات ولا خوادم. روابط التحديات تحمل التحدي واسمك ومجموعك الأسبوعي فقط، ولا تصل إلا إلى من ترسلها إليه. ملفات GPX لا تُنشأ إلا حين تصدّر واحدًا.</string>
+    <string name="privacy_delete_title">الحذف</string>
+    <string name="privacy_delete_body">حذف نشاط في مسار يحذف أيضًا ما كتبه مسار عنه في Health Connect. وإزالة التطبيق تحذف كل ما خزّنه على هذا الهاتف.</string>
 </resources>

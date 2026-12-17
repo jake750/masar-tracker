@@ -91,7 +91,7 @@ class PhoneListenerService : WearableListenerService() {
                     is WearCommand.Start -> {
                         if (bus.state.value.isActive) return
                         controller.start(cmd.sport)
-                        if (controller.lastStartError != null) askToStart(this)
+                        if (controller.lastStartError != null) askToStart(this, cmd.sport.name)
                     }
                     WearCommand.Pause -> controller.pause()
                     WearCommand.Resume -> controller.resume()
@@ -113,12 +113,10 @@ class PhoneListenerService : WearableListenerService() {
          * to start while the phone app is closed, a high-priority notification lets the user
          * start it with one tap on the phone.
          */
-        fun askToStart(context: Context) {
+        fun askToStart(context: Context, sport: String) {
             val nm = context.getSystemService<NotificationManager>() ?: return
             nm.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.channel_watch), NotificationManager.IMPORTANCE_HIGH))
-            val intent = Intent(context, MainActivity::class.java)
-                .putExtra(MainActivity.EXTRA_START, true)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            val intent = MainActivity.startRecordingIntent(context, sport).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             val pi = PendingIntent.getActivity(context, 7, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             nm.notify(
                 77,

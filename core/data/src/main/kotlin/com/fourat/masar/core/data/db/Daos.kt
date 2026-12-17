@@ -36,7 +36,7 @@ interface WorkoutDao {
     @Query("UPDATE workouts SET healthConnectId = :hcId WHERE id = :id")
     suspend fun setHealthConnectId(id: Long, hcId: String)
 
-    @Query("SELECT * FROM workouts WHERE healthConnectId IS NULL")
+    @Query("SELECT * FROM workouts WHERE healthConnectId IS NULL AND source != 'SIMULATED'")
     suspend fun notInHealthConnect(): List<WorkoutEntity>
 
     @Query("DELETE FROM workouts WHERE id = :id")

@@ -21,6 +21,17 @@ class ChallengeLinkTest {
         assertThat(ChallengeRepository.pack(payload)).matches("[A-Za-z0-9_-]+")
     }
 
+    @Test fun compressionBomb_isRefusedBeforeItInflates() {
+        // A few hundred bytes of link that would inflate to 1 MB.
+        val bomb = ChallengeRepository.pack("0".repeat(1_000_000))
+        assertThat(bomb.length).isLessThan(ChallengeRepository.MAX_PAYLOAD_BYTES)
+        assertThat(ChallengeRepository.unpack(bomb)).isNull()
+    }
+
+    @Test fun oversizedLink_isRefused() {
+        assertThat(ChallengeRepository.unpack("A".repeat(ChallengeRepository.MAX_PAYLOAD_BYTES + 1))).isNull()
+    }
+
     @Test fun garbage_isRejectedNotCrashing() {
         assertThat(ChallengeRepository.unpack("not a link!!")).isNull()
     }

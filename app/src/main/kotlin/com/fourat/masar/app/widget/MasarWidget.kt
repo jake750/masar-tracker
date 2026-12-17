@@ -126,7 +126,7 @@ private fun GoalContent(meters: Double, goal: Double, units: UnitSystem) {
             }
             Box(
                 GlanceModifier.size(48.dp).background(Volt).cornerRadius(24.dp)
-                    .clickable(actionStartActivity(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_START, true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))),
+                    .clickable(actionStartActivity(MainActivity.startRecordingIntent(context))),
                 contentAlignment = Alignment.Center,
             ) { Image(ImageProvider(R.drawable.ic_widget_play), context.getString(R.string.w_start), GlanceModifier.size(22.dp)) }
         }

@@ -4,6 +4,11 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.location.Location
 import android.os.Looper
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
+import android.os.Build
+import android.location.altitude.AltitudeConverter
 import android.os.SystemClock
 import com.fourat.masar.core.model.LatLng
 import com.fourat.masar.core.model.LocationSample
@@ -49,7 +54,7 @@ class SessionClock(notBeforeMs: Long = 0L) {
 }
 
 @Singleton
-class FusedLocationSource @Inject constructor(@ApplicationContext context: Context) : LocationSource {
+class FusedLocationSource @Inject constructor(@ApplicationContext private val context: Context) : LocationSource {
     private val client = LocationServices.getFusedLocationProviderClient(context)
     @Volatile private var clock = SessionClock()
 
@@ -71,11 +76,26 @@ class FusedLocationSource @Inject constructor(@ApplicationContext context: Conte
             .build()
         val callback = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
-                result.locations.forEach { trySend(it.toSample(clock)) }
+                result.locations.forEach { trySend(it) }
             }
         }
         client.requestLocationUpdates(req, callback, Looper.getMainLooper())
         awaitClose { client.removeLocationUpdates(callback) }
+    }.map { location ->
+        withMslAltitude(location)
+        location.toSample(clock)
+    }.flowOn(Dispatchers.Default)
+
+    private val altitudeConverter by lazy { if (Build.VERSION.SDK_INT >= 34) AltitudeConverter() else null }
+
+    /**
+     * GNSS altitude is height above the WGS84 ellipsoid, 35–45 m off sea level around Tunis. On
+     * Android 14+ the platform geoid model converts it to mean sea level (shown in the app and
+     * written to GPX). The conversion reads a small model from disk, hence the background thread.
+     */
+    private fun withMslAltitude(location: Location) {
+        if (Build.VERSION.SDK_INT < 34 || !location.hasAltitude()) return
+        runCatching { altitudeConverter?.addMslAltitudeToLocation(context, location) }
     }
 
     @SuppressLint("MissingPermission")
@@ -92,8 +112,16 @@ internal fun Location.toSample(clock: SessionClock): LocationSample {
         latitude = latitude,
         longitude = longitude,
         accuracy = if (hasAccuracy()) accuracy else 50f,
-        altitude = if (hasAltitude()) altitude else null,
-        verticalAccuracy = if (hasVerticalAccuracy()) verticalAccuracyMeters else null,
+        altitude = when {
+            Build.VERSION.SDK_INT >= 34 && hasMslAltitude() -> mslAltitudeMeters
+            hasAltitude() -> altitude
+            else -> null
+        },
+        verticalAccuracy = when {
+            Build.VERSION.SDK_INT >= 34 && hasMslAltitudeAccuracy() -> mslAltitudeAccuracyMeters
+            hasVerticalAccuracy() -> verticalAccuracyMeters
+            else -> null
+        },
         speed = if (hasSpeed()) speed else null,
     )
 }

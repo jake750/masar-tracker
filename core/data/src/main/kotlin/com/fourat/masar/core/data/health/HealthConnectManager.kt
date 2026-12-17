@@ -22,6 +22,7 @@ import com.fourat.masar.core.model.HeartRateSample
 import com.fourat.masar.core.model.Sport
 import com.fourat.masar.core.model.TrackPoint
 import com.fourat.masar.core.model.Workout
+import com.fourat.masar.core.model.WorkoutSource
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant
 import java.time.ZoneId
@@ -45,7 +46,6 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
         HealthPermission.getWritePermission(ActiveCaloriesBurnedRecord::class),
         HealthPermission.getWritePermission(HeartRateRecord::class),
         HealthPermission.getReadPermission(HeartRateRecord::class),
-        HealthPermission.getReadPermission(ExerciseSessionRecord::class),
         HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE,
     )
 
@@ -66,14 +66,20 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
     suspend fun hasWriteAccess(): Boolean =
         grantedPermissions().contains(HealthPermission.getWritePermission(ExerciseSessionRecord::class))
 
-    /** Writes a workout; returns the exercise session's Health Connect id. */
+    /**
+     * Writes a workout; returns the exercise session's Health Connect id. Every record carries a
+     * client id derived from the workout id, so a retried sync replaces instead of duplicating and
+     * a deleted workout can be removed again. Simulated workouts are never written.
+     */
     suspend fun writeWorkout(workout: Workout, points: List<TrackPoint>): String? {
+        if (workout.source == WorkoutSource.SIMULATED) return null
         val hc = client ?: return null
+        fun meta(kind: String, type: Int = Device.TYPE_PHONE) =
+            Metadata.activelyRecorded(Device(type = type), clientId(workout.id, kind), CLIENT_RECORD_VERSION)
         val granted = grantedPermissions()
         val start = Instant.ofEpochMilli(workout.startTimeMs)
         val end = Instant.ofEpochMilli(workout.endTimeMs.coerceAtLeast(workout.startTimeMs + 1_000))
         val zone = ZoneId.systemDefault().rules.getOffset(start)
-        val meta = Metadata.activelyRecorded(Device(type = Device.TYPE_PHONE))
         val routeAllowed = HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE in granted
         val route = if (routeAllowed && points.size >= 2) {
             ExerciseRoute(
@@ -98,23 +104,24 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
                     Sport.WALK -> ExerciseSessionRecord.EXERCISE_TYPE_WALKING
                 },
                 title = workout.title,
-                metadata = meta,
+                metadata = meta("session"),
                 exerciseRoute = route,
             ),
         )
         if (HealthPermission.getWritePermission(DistanceRecord::class) in granted && workout.distanceMeters > 0) {
-            records += DistanceRecord(start, zone, end, zone, Length.meters(workout.distanceMeters), Metadata.activelyRecorded(Device(type = Device.TYPE_PHONE)))
+            records += DistanceRecord(start, zone, end, zone, Length.meters(workout.distanceMeters), meta("distance"))
         }
         if (HealthPermission.getWritePermission(ElevationGainedRecord::class) in granted && workout.elevationGain > 0) {
-            records += ElevationGainedRecord(start, zone, end, zone, Length.meters(workout.elevationGain), Metadata.activelyRecorded(Device(type = Device.TYPE_PHONE)))
+            records += ElevationGainedRecord(start, zone, end, zone, Length.meters(workout.elevationGain), meta("elevation"))
         }
         if (HealthPermission.getWritePermission(ActiveCaloriesBurnedRecord::class) in granted && workout.calories > 0) {
-            records += ActiveCaloriesBurnedRecord(start, zone, end, zone, Energy.kilocalories(workout.calories.toDouble()), Metadata.activelyRecorded(Device(type = Device.TYPE_PHONE)))
+            records += ActiveCaloriesBurnedRecord(start, zone, end, zone, Energy.kilocalories(workout.calories.toDouble()), meta("calories"))
         }
         val hr = points.mapNotNull { p -> p.heartRate?.let { HeartRateRecord.Sample(Instant.ofEpochMilli(p.timeMs), it.toLong()) } }
             .filter { it.time >= start && it.time <= end }
         if (HealthPermission.getWritePermission(HeartRateRecord::class) in granted && hr.isNotEmpty()) {
-            records += HeartRateRecord(start, zone, end, zone, hr, Metadata.activelyRecorded(Device(type = Device.TYPE_WATCH)))
+            // Phones have no heart-rate sensor: a phone workout's heart rate came from the watch.
+            records += HeartRateRecord(start, zone, end, zone, hr, meta("heart_rate", Device.TYPE_WATCH))
         }
         val response = hc.insertRecords(records)
         return response.recordIdsList.firstOrNull()
@@ -131,13 +138,23 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
             .sortedBy { it.timeMs }
     }
 
-    /** Number of exercise sessions other apps wrote in the last [days] days (shown in settings). */
-    suspend fun countRecentSessions(days: Long = 30): Int {
-        val hc = client ?: return 0
-        if (HealthPermission.getReadPermission(ExerciseSessionRecord::class) !in grantedPermissions()) return 0
-        val now = Instant.now()
-        return runCatching {
-            hc.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, TimeRangeFilter.between(now.minusSeconds(days * 86_400), now))).records.size
-        }.getOrDefault(0)
+    /** Removes everything Masar wrote for a workout (used when it is deleted in the app). */
+    suspend fun deleteWorkout(workoutId: Long) {
+        val hc = client ?: return
+        val kinds = listOf(
+            ExerciseSessionRecord::class to "session",
+            DistanceRecord::class to "distance",
+            ElevationGainedRecord::class to "elevation",
+            ActiveCaloriesBurnedRecord::class to "calories",
+            HeartRateRecord::class to "heart_rate",
+        )
+        for ((type, kind) in kinds) {
+            runCatching { hc.deleteRecords(type, emptyList(), listOf(clientId(workoutId, kind))) }
+        }
+    }
+
+    companion object {
+        const val CLIENT_RECORD_VERSION = 1L
+        fun clientId(workoutId: Long, kind: String) = "masar-$workoutId-$kind"
     }
 }

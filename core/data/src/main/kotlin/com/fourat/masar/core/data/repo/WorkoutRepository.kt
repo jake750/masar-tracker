@@ -15,7 +15,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class WorkoutRepository @Inject constructor(private val db: MasarDatabase) {
+class WorkoutRepository @Inject constructor(
+    private val db: MasarDatabase,
+    private val health: com.fourat.masar.core.data.health.HealthConnectManager,
+) {
     private val workouts = db.workouts()
     private val points = db.points()
     private val records = db.records()
@@ -66,6 +69,8 @@ class WorkoutRepository @Inject constructor(private val db: MasarDatabase) {
             workouts.delete(id)
         }
         rebuildRecords()
+        // Also remove what was written to Health Connect for it (no-op when not connected).
+        runCatching { health.deleteWorkout(id) }
     }
 
     suspend fun setHealthConnectId(id: Long, hcId: String) = workouts.setHealthConnectId(id, hcId)
@@ -102,11 +107,4 @@ class WorkoutRepository @Inject constructor(private val db: MasarDatabase) {
         workouts.all().sortedBy { it.startTimeMs }.forEach { w -> updateRecords(w.toModel(), points(w.id)) }
     }
 
-    companion object {
-        fun defaultTitle(sport: Sport, hour: Int): String {
-            val part = when (hour) { in 5..11 -> "Morning"; in 12..16 -> "Afternoon"; in 17..20 -> "Evening"; else -> "Night" }
-            val what = when (sport) { Sport.RUN -> "Run"; Sport.RIDE -> "Ride"; Sport.WALK -> "Walk" }
-            return "$part $what"
-        }
-    }
 }

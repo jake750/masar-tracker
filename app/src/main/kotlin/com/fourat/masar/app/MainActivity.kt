@@ -98,8 +98,11 @@ class MainActivity : AppCompatActivity() {
         val data = intent.data
         return when {
             data != null && data.scheme == "masar" && (data.host == "challenge" || data.host == "progress") -> LaunchAction.Challenge(data.toString())
-            data != null && data.scheme == "masar" && data.host == "record" -> if (data.getQueryParameter("start") == "1") LaunchAction.StartRecording(null) else LaunchAction.OpenRecord
-            intent.getBooleanExtra(EXTRA_START, false) -> LaunchAction.StartRecording(intent.getStringExtra(EXTRA_SPORT))
+            // A web page or another app may open the record screen, never start GPS by itself:
+            // masar://record (with or without ?start=1) waits for a tap on Start.
+            data != null && data.scheme == "masar" && data.host == "record" -> LaunchAction.OpenRecord
+            intent.getBooleanExtra(EXTRA_START, false) && intent.component?.className == START_ALIAS ->
+                LaunchAction.StartRecording(intent.getStringExtra(EXTRA_SPORT))
             intent.getBooleanExtra(EXTRA_OPEN_RECORD, false) -> LaunchAction.OpenRecord
             else -> null
         }
@@ -108,6 +111,15 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_OPEN_RECORD = "open_record" // matches TrackingNotifications
         const val EXTRA_START = "start_recording"
+        /** Non-exported alias: the only component whose EXTRA_START is honoured. */
+        const val START_ALIAS = "com.fourat.masar.app.StartRecording"
+
+        /** Intent for our own surfaces (widget, watch prompt) that should start recording at once. */
+        fun startRecordingIntent(context: android.content.Context, sport: String? = null): Intent =
+            Intent().setClassName(context, START_ALIAS)
+                .putExtra(EXTRA_START, true)
+                .apply { sport?.let { putExtra(EXTRA_SPORT, it) } }
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         const val EXTRA_SPORT = "sport"
     }
 }

@@ -20,4 +20,14 @@
     <string name="w_paused">Paused</string>
     <string name="w_km">km</string>
     <string name="w_mi">mi</string>
+    <string name="privacy_title">Your data</string>
+    <string name="privacy_back">Back</string>
+    <string name="privacy_location_title">Location</string>
+    <string name="privacy_location_body">Masar uses precise location only while you record, to measure distance, pace and your route. It never asks for background location: recording runs as a visible foreground service with a notification. Routes are stored on this phone.</string>
+    <string name="privacy_health_title">Health Connect</string>
+    <string name="privacy_health_body">When you connect Health Connect, Masar writes each finished workout (type, time, distance, climb, calories, route and heart rate) so other health apps can see it, and reads heart rate for the time of a workout recorded without a sensor. Simulated workouts are never written. You can revoke access at any time in Health Connect.</string>
+    <string name="privacy_sharing_title">Sharing</string>
+    <string name="privacy_sharing_body">There are no accounts and no servers. Challenge links contain only the challenge, your name and your weekly total, and go only where you send them. GPX files are created only when you export one.</string>
+    <string name="privacy_delete_title">Deleting</string>
+    <string name="privacy_delete_body">Deleting a workout in Masar also removes what Masar wrote to Health Connect for it. Uninstalling Masar removes everything it stored on this phone.</string>
 </resources>
