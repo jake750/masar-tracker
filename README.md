@@ -2,7 +2,30 @@
 
 A native Android run, ride and walk tracker with a Wear OS companion. Record with the phone in your pocket and the screen off; get honest distance, live pace, splits, elevation, a pace-coloured route map, personal records, weekly goals and friendly challenges. English and Arabic (full RTL), light and dark, metric and imperial.
 
-<!-- SCREENSHOTS -->
+![Masar: home, live recording, live map, run summary and the Arabic dark home](docs/screenshots/hero.png)
+
+<table>
+<tr>
+<td><img src="docs/screenshots/onboarding.png" width="200" alt="Onboarding"></td>
+<td><img src="docs/screenshots/charts.png" width="200" alt="Splits and charts"></td>
+<td><img src="docs/screenshots/progress.png" width="200" alt="Progress and records"></td>
+<td><img src="docs/screenshots/challenges.png" width="200" alt="Weekly challenge"></td>
+</tr>
+<tr>
+<td align="center">Onboarding</td><td align="center">Splits &amp; charts</td><td align="center">Progress &amp; records</td><td align="center">Challenges</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/activities-arabic-dark.png" width="200" alt="Activities in Arabic, dark"></td>
+<td><img src="docs/screenshots/settings.png" width="200" alt="Settings"></td>
+<td><img src="docs/screenshots/record-live.png" width="200" alt="Live stats"></td>
+<td><img src="docs/screenshots/summary.png" width="200" alt="Run summary"></td>
+</tr>
+<tr>
+<td align="center">Arabic, dark</td><td align="center">Settings</td><td align="center">Recording</td><td align="center">Summary</td>
+</tr>
+</table>
+
+All screenshots come from the debug build on an Android 14 emulator, recording the built-in simulated route (a 5 km loop around Lac 1, Tunis) at 4–10× speed.
 
 ## What it does
 
@@ -51,6 +74,13 @@ flowchart LR
 | `wear` | Wear OS app |
 
 Stack: Kotlin 2.2, Jetpack Compose with Material 3 and a custom theme, Hilt, Room, DataStore, Coroutines/Flow, WorkManager, Fused Location Provider, Glance, Health Connect, Wear Compose, Health Services, Data Layer API, MapLibre with OpenFreeMap tiles, kotlinx.serialization.
+
+## How it was verified
+
+- **Unit tests** (`./gradlew :core:tracking:test testDebugUnitTest`, run in CI on every push): GPS filtering against a noisy simulated route (within 3 % of true distance, where raw summing is far off), auto-pause, manual pause, splits and best efforts, elevation hysteresis, process-death restore, out-of-order fixes, the permission flow (Robolectric + Compose UI test), challenge links and formatters.
+- **On an Android 14 emulator**: onboarding and one-at-a-time permissions; a full simulated 5 km run (foreground service of type `location`, live notification, splits, map); pause, hold-to-finish, save, three new personal records; summary with splits, elevation, pace and heart-rate charts; GPX export through the share sheet (valid GPX 1.1 with per-point heart rate); history, progress, goals, challenge create and invite; settings; Arabic RTL and dark mode.
+- **Process death**: the app process was killed (`kill -9`) in the middle of a recording; Android restarted the sticky service, the engine restored its checkpoint and the run continued and saved with consistent distance, time and pace.
+- **Not verified on a device**: the Wear OS app (built and compiled, no watch emulator on this machine) and the Health Connect write (the permission sheet opens with the right data types, but the system Health Connect app stopped responding on the overloaded emulator).
 
 ## Key decisions
 
