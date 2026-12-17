@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+. Cloud backup is skipped entirely on devices that cannot encrypt it end to end;
+     a phone-to-phone transfer (cable or local Wi-Fi) carries everything. -->
 <data-extraction-rules>
-    <cloud-backup><include domain="database" path="." /><include domain="file" path="datastore/" /></cloud-backup>
-    <device-transfer><include domain="database" path="." /><include domain="file" path="datastore/" /></device-transfer>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="database" path="masar.db" />
+        <include domain="database" path="masar.db-wal" />
+        <include domain="database" path="masar.db-shm" />
+        <include domain="file" path="datastore/" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="." />
+        <include domain="file" path="datastore/" />
+    </device-transfer>
 </data-extraction-rules>

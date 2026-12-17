@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and lower. Routes reveal where someone lives and runs: the workout database goes
+     to Google Drive only when the backup is end-to-end encrypted with the screen lock. A session
+     in progress inside it is never resumed after a restore (it is days old by then). -->
 <full-backup-content>
-    <include domain="database" path="." />
+    <include domain="database" path="masar.db" requireFlags="clientSideEncryption" />
+    <include domain="database" path="masar.db-wal" requireFlags="clientSideEncryption" />
+    <include domain="database" path="masar.db-shm" requireFlags="clientSideEncryption" />
     <include domain="file" path="datastore/" />
 </full-backup-content>

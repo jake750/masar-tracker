@@ -32,6 +32,7 @@ import com.fourat.masar.core.model.Workout
 import com.fourat.masar.core.model.WorkoutSource
 import com.fourat.masar.core.tracking.Calories
 import com.fourat.masar.core.tracking.Polyline
+import com.fourat.masar.core.tracking.RestorePolicy
 import com.fourat.masar.core.tracking.SamplingPolicy
 import com.fourat.masar.core.tracking.SamplingRequest
 import com.fourat.masar.core.tracking.TrackingEngine
@@ -171,7 +172,7 @@ class TrackingService : LifecycleService() {
         if (started) return
         // Never silently drop an interrupted session: continue it, or save it if it is long dead.
         store.load()?.let { saved ->
-            if (!isStale(saved) && saved.state.status != SessionStatus.FINISHED) {
+            if (RestorePolicy.shouldResume(saved.state.status, saved.updatedAtMs, System.currentTimeMillis())) {
                 resumeSaved(saved)
                 return
             }
@@ -195,7 +196,7 @@ class TrackingService : LifecycleService() {
         val saved = store.load()
         when {
             saved == null -> stopEverything()
-            isStale(saved) || saved.state.status == SessionStatus.FINISHED -> {
+            !RestorePolicy.shouldResume(saved.state.status, saved.updatedAtMs, System.currentTimeMillis()) -> {
                 finalizeSaved(saved)
                 stopEverything()
             }
@@ -227,7 +228,7 @@ class TrackingService : LifecycleService() {
         val alive = aliveAt(saved)
         val done = TrackingEngine.restore(saved.state, alive).finish(alive)
         val points = store.activePoints()
-        if (points.size < 2 || done.state.distance < MIN_KEEP_METERS) {
+        if (!RestorePolicy.worthKeeping(points.size, done.state.distance)) {
             store.discard()
             return
         }
@@ -237,7 +238,6 @@ class TrackingService : LifecycleService() {
 
     private fun aliveAt(saved: ActiveSessionStore.Saved): Long = maxOf(saved.updatedAtMs, saved.state.lastCommitted?.timeMs ?: 0L)
 
-    private fun isStale(saved: ActiveSessionStore.Saved): Boolean = System.currentTimeMillis() - saved.updatedAtMs > STALE_AFTER_MS
 
     private fun begin() {
         acquireWakeLock()
@@ -479,10 +479,6 @@ class TrackingService : LifecycleService() {
         const val EXTRA_SIMULATE = "simulate"
         const val EXTRA_SIM_SPEED = "sim_speed"
 
-        /** A checkpoint older than this is not continued but saved as it was. */
-        const val STALE_AFTER_MS = 2 * 60 * 60 * 1000L
-        /** Interrupted sessions shorter than this are dropped instead of saved. */
-        const val MIN_KEEP_METERS = 100.0
         private const val NOTIFY_MIN_INTERVAL_MS = 5_000L
 
         /** Called at app start: if a session survived process death, re-attach to it. */
