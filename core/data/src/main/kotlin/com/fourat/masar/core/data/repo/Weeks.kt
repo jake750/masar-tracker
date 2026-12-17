@@ -23,6 +23,22 @@ object Weeks {
         return from until to
     }
 
+    /**
+     * Consecutive weeks with at least one workout. A week still in progress without one does not
+     * break the streak yet: on a Monday the streak still shows last week's run of weeks.
+     */
+    fun streak(startTimesMs: List<Long>, nowMs: Long, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()): Int {
+        val weeks = startTimesMs.mapTo(HashSet()) { startOfWeek(Instant.ofEpochMilli(it).atZone(zone).toLocalDate(), locale) }
+        var week = startOfWeek(Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate(), locale)
+        if (week !in weeks) week = week.minusWeeks(1)
+        var n = 0
+        while (week in weeks) {
+            n++
+            week = week.minusWeeks(1)
+        }
+        return n
+    }
+
     fun dayIndexInWeek(timeMs: Long, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()): Int {
         val d = Instant.ofEpochMilli(timeMs).atZone(zone).toLocalDate()
         val first = firstDay(locale)

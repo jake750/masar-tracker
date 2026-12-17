@@ -153,10 +153,17 @@ fun PermissionFlow(
             PermissionStep.ACTIVITY -> Triple(Icons.Rounded.DirectionsWalk, R.string.perm_title_activity, R.string.perm_body_activity)
             PermissionStep.BATTERY -> Triple(Icons.Rounded.BatteryChargingFull, R.string.perm_title_battery, R.string.perm_body_battery)
         }
+        // Android 12+ lets people grant only approximate location; Masar cannot measure a run
+        // with it, so say why before asking again (the system then offers "Precise").
+        val approximateOnly = s == PermissionStep.LOCATION && RecordPermissions.hasLocation(context)
         PermissionCard(
             icon = icon,
-            title = stringResource(title),
-            body = if (s == PermissionStep.LOCATION && permanentlyDenied) stringResource(R.string.perm_denied_location) else stringResource(body),
+            title = stringResource(if (approximateOnly) R.string.perm_title_precise else title),
+            body = when {
+                s == PermissionStep.LOCATION && permanentlyDenied -> stringResource(R.string.perm_denied_location)
+                approximateOnly -> stringResource(R.string.perm_body_precise)
+                else -> stringResource(body)
+            },
             footnote = if (s == PermissionStep.LOCATION) stringResource(R.string.perm_no_background) else null,
             primary = stringResource(if (permanentlyDenied) R.string.perm_open_settings else R.string.perm_allow),
             onPrimary = {
@@ -196,7 +203,7 @@ private fun PermissionCard(
         Text(body, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceMuted)
         if (footnote != null) {
             Spacer(Modifier.height(12.dp))
-            Text(footnote, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceFaint)
+            Text(footnote, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceMuted)
         }
         Spacer(Modifier.height(24.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {

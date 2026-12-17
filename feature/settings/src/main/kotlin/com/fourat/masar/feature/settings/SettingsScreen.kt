@@ -1,5 +1,6 @@
 package com.fourat.masar.feature.settings
 
+import android.content.Context
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
@@ -177,7 +178,10 @@ fun SettingsScreen(onBack: () -> Unit, versionName: String, vm: SettingsViewMode
                 HealthConnectAvailability.NEEDS_UPDATE -> {
                     Text(stringResource(R.string.hc_update), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceMuted)
                     MasarButton(stringResource(R.string.hc_connect), {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.apps.healthdata")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        context.openFirst(
+                            Uri.parse("market://details?id=com.google.android.apps.healthdata"),
+                            Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata"),
+                        )
                     }, tone = ButtonTone.Tonal)
                 }
                 HealthConnectAvailability.AVAILABLE -> {
@@ -202,7 +206,7 @@ fun SettingsScreen(onBack: () -> Unit, versionName: String, vm: SettingsViewMode
                 }, tone = ButtonTone.Tonal)
             }
             Text(stringResource(R.string.oem_help), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceMuted)
-            TextButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://dontkillmyapp.com"))) }) {
+            TextButton({ context.openFirst(Uri.parse("https://dontkillmyapp.com")) }) {
                 Text(stringResource(R.string.open_guide), color = c.accentInk)
             }
         }
@@ -298,3 +302,11 @@ private fun TextDialog(title: String, initial: String, type: KeyboardType, onDis
 }
 
 @Suppress("unused") private val l = Locale.ROOT
+
+/** Opens the first link something on the phone can handle; nothing happens (no crash) if none can. */
+private fun Context.openFirst(vararg uris: Uri) {
+    for (uri in uris) {
+        val ok = runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        if (ok) return
+    }
+}

@@ -1,5 +1,7 @@
 package com.fourat.masar.core.designsystem.component
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -96,11 +98,11 @@ fun MasarCard(
  * animates its seconds. Reduced motion turns this into a plain swap.
  */
 @Composable
-fun RollingNumber(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
+fun RollingNumber(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier, description: String = text) {
     val reduced = LocalReducedMotion.current
     // Numbers read left to right in Arabic too: lay the digit slots out LTR so "5.05" never flips.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-    Row(modifier.clearAndSetSemantics { contentDescription = text }) {
+    Row(modifier.clearAndSetSemantics { contentDescription = description }) {
         text.forEachIndexed { i, ch ->
             AnimatedContent(
                 targetState = ch,
@@ -134,6 +136,7 @@ fun MetricBlock(
     accent: Color? = null,
     rolling: Boolean = false,
     alignment: Alignment.Horizontal = Alignment.Start,
+    valueDescription: String? = null,
 ) {
     val c = MasarTheme.colors
     Column(modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = alignment) {
@@ -145,7 +148,12 @@ fun MetricBlock(
             Text(label, style = MasarTheme.type.overline, color = c.onSurfaceMuted)
         }
         Row(verticalAlignment = Alignment.Bottom) {
-            if (rolling) RollingNumber(value, valueStyle, c.onBackground) else Text(value, style = valueStyle, color = c.onBackground)
+            val spoken = valueDescription ?: value
+            if (rolling) {
+                RollingNumber(value, valueStyle, c.onBackground, description = spoken)
+            } else {
+                Text(value, style = valueStyle, color = c.onBackground, modifier = Modifier.semantics { contentDescription = spoken })
+            }
             if (unit != null) {
                 Spacer(Modifier.width(4.dp))
                 Text(unit, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceMuted, modifier = Modifier.padding(bottom = 6.dp))
@@ -274,4 +282,16 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, trailing: (@Comp
         Text(title, style = MaterialTheme.typography.titleMedium, color = MasarTheme.colors.onBackground, modifier = Modifier.weight(1f))
         trailing?.invoke()
     }
+}
+
+/**
+ * Lets display numerals grow with the user's font size up to [max]×, then holds them: at 200 %
+ * a 112 sp hero would no longer fit the screen, and the labels around it still scale fully.
+ */
+@Composable
+fun TextStyle.cappedFontScale(max: Float = 1.3f): TextStyle {
+    val scale = LocalDensity.current.fontScale
+    if (scale <= max) return this
+    val k = max / scale
+    return copy(fontSize = fontSize * k, lineHeight = if (lineHeight.isSpecified) lineHeight * k else lineHeight)
 }

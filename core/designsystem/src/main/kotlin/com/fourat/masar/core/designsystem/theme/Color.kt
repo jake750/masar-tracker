@@ -19,7 +19,9 @@ data class MasarColors(
     val surfaceSunken: Color,
     val outline: Color,
     val onBackground: Color,
+    /** Secondary text: at least 4.5:1 on every surface. */
     val onSurfaceMuted: Color,
+    /** Icons, dashed guides and other non-text marks: at least 3:1 on every surface. Never body text. */
     val onSurfaceFaint: Color,
     /** Volt: fills for the primary action, route line and goal ring. */
     val accent: Color,
@@ -52,7 +54,7 @@ val DarkMasarColors = MasarColors(
     outline = Color(0xFF2C3338),
     onBackground = Color(0xFFEDEFF0),
     onSurfaceMuted = Color(0xFF9AA3A9),
-    onSurfaceFaint = Color(0xFF5F686E),
+    onSurfaceFaint = Color(0xFF7E878D),
     accent = Palette.Volt,
     onAccent = Color(0xFF11150A),
     accentInk = Palette.Volt,
@@ -75,7 +77,7 @@ val LightMasarColors = MasarColors(
     outline = Color(0xFFDEDBD0),
     onBackground = Color(0xFF15181A),
     onSurfaceMuted = Color(0xFF5E666B),
-    onSurfaceFaint = Color(0xFF9AA0A3),
+    onSurfaceFaint = Color(0xFF767E82),
     accent = Palette.Volt,
     onAccent = Color(0xFF11150A),
     accentInk = Palette.VoltDeep,

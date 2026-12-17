@@ -103,8 +103,7 @@ class HomeViewModel @Inject constructor(repo: WorkoutRepository, private val set
         val inWeek = all.filter { it.startTimeMs in week }
         val perDay = MutableList(7) { 0.0 }
         inWeek.forEach { perDay[Weeks.dayIndexInWeek(it.startTimeMs)] += it.distanceMeters }
-        var streak = 0
-        while (streak < 520 && all.any { it.startTimeMs in Weeks.weekRangeMs(now, weeksAgo = streak.toLong()) }) streak++
+        val streak = Weeks.streak(all.map { it.startTimeMs }, now)
         HomeState(
             loading = false, settings = s,
             weekDistance = inWeek.sumOf { it.distanceMeters }, weekMovingMs = inWeek.sumOf { it.movingTimeMs }, weekCount = inWeek.size,

@@ -1,5 +1,21 @@
 package com.fourat.masar.core.map
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import com.fourat.masar.core.designsystem.component.CircleIconButton
+import com.fourat.masar.core.designsystem.theme.MasarMotion
+import com.fourat.masar.core.designsystem.R as DsR
 import android.content.Context
 import android.graphics.Color as AColor
 import androidx.compose.runtime.Composable
@@ -34,7 +50,6 @@ import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
-import org.maplibre.android.style.sources.GeoJsonOptions
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
@@ -65,7 +80,9 @@ private fun ensureMapLibre(context: Context) {
 }
 
 /**
- * @param speeds optional per-point speeds; when given the line is a slow→fast gradient.
+ * @param speeds optional per-point speeds; when given the line is coloured slow→fast.
+ * @param segments optional per-point segment ids: the line breaks between segments (pauses,
+ *   GPS outages) instead of drawing a straight line across the gap.
  * @param interactive false for previews inside scrolling lists (no gestures).
  */
 @Composable
@@ -74,6 +91,7 @@ fun RouteMap(
     modifier: Modifier = Modifier,
     cameraMode: CameraMode = CameraMode.FIT_ROUTE,
     speeds: List<Double>? = null,
+    segments: List<Int>? = null,
     interactive: Boolean = true,
     edgePadding: Dp = 48.dp,
     bottomInset: Dp = 0.dp,
@@ -91,6 +109,9 @@ fun RouteMap(
     remember { ensureMapLibre(context) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
+    // FOLLOW keeps the runner centred until they pan the map themselves; then it stays where
+    // they put it and a button brings the camera back.
+    var following by remember { mutableStateOf(true) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mapView = remember {
         MapView(context).apply {
@@ -105,6 +126,9 @@ fun RouteMap(
                     isZoomGesturesEnabled = interactive
                     isTiltGesturesEnabled = false
                     isDoubleTapGesturesEnabled = interactive
+                }
+                m.addOnCameraMoveStartedListener { reason ->
+                    if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) following = false
                 }
                 map = m
             }
@@ -132,7 +156,7 @@ fun RouteMap(
         val m = map ?: return@LaunchedEffect
         style = null
         m.setStyle(Style.Builder().fromUri(if (dark) MapStyles.DARK else MapStyles.LIGHT)) { s ->
-            s.addSource(GeoJsonSource(SRC_ROUTE, GeoJsonOptions().withLineMetrics(true)))
+            s.addSource(GeoJsonSource(SRC_ROUTE))
             s.addSource(GeoJsonSource(SRC_ENDS))
             s.addLayer(
                 LineLayer(LAYER_CASING, SRC_ROUTE).withProperties(
@@ -145,7 +169,7 @@ fun RouteMap(
             )
             s.addLayer(
                 LineLayer(LAYER_LINE, SRC_ROUTE).withProperties(
-                    PropertyFactory.lineColor(lineColor.toArgb()),
+                    PropertyFactory.lineColor(Expression.get("color")),
                     PropertyFactory.lineWidth(5f),
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
@@ -162,26 +186,32 @@ fun RouteMap(
             style = s
         }
     }
-    LaunchedEffect(style, points, speeds) {
+    LaunchedEffect(style, points, speeds, segments) {
         val s = style ?: return@LaunchedEffect
-        val m = map ?: return@LaunchedEffect
         val geo = points.map { Point.fromLngLat(it.longitude, it.latitude) }
+        val pieces = routePieces(points, segments, speeds)
         (s.getSource(SRC_ROUTE) as? GeoJsonSource)?.setGeoJson(
-            if (geo.size >= 2) FeatureCollection.fromFeature(Feature.fromGeometry(LineString.fromLngLats(geo))) else FeatureCollection.fromFeatures(emptyList()),
+            FeatureCollection.fromFeatures(
+                pieces.map { p ->
+                    Feature.fromGeometry(LineString.fromLngLats(geo.subList(p.from, p.to + 1))).apply {
+                        addStringProperty("color", hex(if (p.speedFraction == null) lineColor else lerp(slow, lineColor, p.speedFraction)))
+                    }
+                },
+            ),
         )
         val ends = buildList {
             if (geo.isNotEmpty()) add(endFeature(geo.first(), slow.takeIf { cameraMode == CameraMode.FIT_ROUTE } ?: lineColor, 6.0))
             if (geo.size >= 2) add(endFeature(geo.last(), if (cameraMode == CameraMode.FOLLOW) lineColor else Color(0xFF15181A), if (cameraMode == CameraMode.FOLLOW) 8.0 else 6.0))
         }
         (s.getSource(SRC_ENDS) as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(ends))
-        val line = s.getLayer(LAYER_LINE)
-        if (speeds != null && speeds.size == points.size && points.size >= 2) {
-            line?.setProperties(PropertyFactory.lineGradient(paceGradient(points, speeds, slow, lineColor)))
-        }
+    }
+    LaunchedEffect(map, points, following) {
+        val m = map ?: return@LaunchedEffect
         when {
             points.isEmpty() && fallbackCenter != null ->
                 m.cameraPosition = CameraPosition.Builder().target(MlLatLng(fallbackCenter.latitude, fallbackCenter.longitude)).zoom(15.5).build()
             points.isEmpty() -> Unit
+            cameraMode == CameraMode.FOLLOW && !following -> Unit
             cameraMode == CameraMode.FOLLOW || points.size < 2 -> {
                 val last = points.last()
                 m.easeCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(MlLatLng(last.latitude, last.longitude)).zoom(16.2).build()), 600)
@@ -195,35 +225,25 @@ fun RouteMap(
             }
         }
     }
-    AndroidView(factory = { mapView }, modifier = modifier)
+    Box(modifier) {
+        AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+        AnimatedVisibility(
+            visible = cameraMode == CameraMode.FOLLOW && interactive && !following,
+            enter = scaleIn(MasarMotion.bounce()) + fadeIn(),
+            exit = scaleOut(MasarMotion.exit()) + fadeOut(MasarMotion.exit()),
+            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = bottomInset + 16.dp),
+        ) {
+            CircleIconButton(Icons.Rounded.MyLocation, stringResource(DsR.string.map_recenter), { following = true })
+        }
+    }
 }
 
 private fun endFeature(p: Point, color: Color, radius: Double) = Feature.fromGeometry(p).apply {
-    addStringProperty("fill", String.format("#%06X", 0xFFFFFF and color.toArgb()))
+    addStringProperty("fill", hex(color))
     addNumberProperty("r", radius)
 }
 
-/** Builds a line-progress gradient from per-point speed: slow segments cool, fast ones Volt. */
-private fun paceGradient(points: List<LatLng>, speeds: List<Double>, slow: Color, fast: Color): Expression {
-    val cumulative = DoubleArray(points.size)
-    for (i in 1 until points.size) {
-        cumulative[i] = cumulative[i - 1] + com.fourat.masar.core.tracking.Geo.distance(points[i - 1].latitude, points[i - 1].longitude, points[i].latitude, points[i].longitude)
-    }
-    val total = cumulative.last().coerceAtLeast(1.0)
-    val sorted = speeds.filter { it > 0.3 }.sorted()
-    val lo = sorted.getOrElse((sorted.size * 0.1).toInt()) { 0.0 }
-    val hi = sorted.getOrElse((sorted.size * 0.9).toInt()) { 1.0 }.coerceAtLeast(lo + 0.1)
-    val stops = 24
-    val exprStops = (0..stops).map { k ->
-        val f = k / stops.toDouble()
-        val target = f * total
-        val idx = cumulative.indexOfFirst { it >= target }.let { if (it < 0) points.lastIndex else it }
-        val window = speeds.subList((idx - 3).coerceAtLeast(0), (idx + 4).coerceAtMost(speeds.size)).average()
-        val t = ((window - lo) / (hi - lo)).coerceIn(0.0, 1.0).toFloat()
-        Expression.stop(f, Expression.color(lerp(slow, fast, t).toArgb()))
-    }
-    return Expression.interpolate(Expression.linear(), Expression.lineProgress(), *exprStops.toTypedArray())
-}
+private fun hex(color: Color) = String.format("#%06X", 0xFFFFFF and color.toArgb())
 
 private fun lerp(a: Color, b: Color, t: Float) = Color(
     red = a.red + (b.red - a.red) * t,

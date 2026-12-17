@@ -177,6 +177,7 @@ fun DetailScreen(onBack: () -> Unit, celebrate: Boolean = false, vm: DetailViewM
     }
     val latLngs = remember(state.points) { state.points.map { LatLng(it.latitude, it.longitude) } }
     val speeds = remember(state.points) { state.points.map { it.speed } }
+    val segments = remember(state.points) { state.points.map { it.segment } }
     val shareLabel = stringResource(R.string.export_gpx)
 
     val scroll = rememberScrollState()
@@ -190,7 +191,7 @@ fun DetailScreen(onBack: () -> Unit, celebrate: Boolean = false, vm: DetailViewM
         Column(Modifier.fillMaxSize().verticalScroll(scroll).navigationBarsPadding().testTag("detail")) {
             Box(Modifier.fillMaxWidth().height(360.dp)) {
                 if (latLngs.size >= 2) {
-                    RouteMap(latLngs, Modifier.fillMaxSize(), speeds = speeds, interactive = false, edgePadding = 72.dp)
+                    RouteMap(latLngs, Modifier.fillMaxSize(), speeds = speeds, segments = segments, interactive = false, edgePadding = 72.dp)
                 } else {
                     Box(Modifier.fillMaxSize().background(c.surfaceSunken), contentAlignment = Alignment.Center) {
                         Text(stringResource(R.string.no_route), color = c.onSurfaceMuted, style = MaterialTheme.typography.bodyMedium)

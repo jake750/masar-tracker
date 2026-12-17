@@ -1,5 +1,12 @@
 package com.fourat.masar.feature.record.ui
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import com.fourat.masar.core.designsystem.component.cappedFontScale
+import com.fourat.masar.core.designsystem.format.Spoken
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -291,7 +298,7 @@ private fun LiveRecording(vm: RecordViewModel, live: LiveSession, units: UnitSys
         }) { map ->
             if (map) {
                 Box(Modifier.fillMaxSize()) {
-                    RouteMap(route, Modifier.fillMaxSize(), cameraMode = CameraMode.FOLLOW, fallbackCenter = live.lastPoint)
+                    RouteMap(route, Modifier.fillMaxSize(), cameraMode = CameraMode.FOLLOW, fallbackCenter = live.lastPoint, bottomInset = 250.dp)
                     MapStatsCard(live, units, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 132.dp))
                 }
             } else {
@@ -409,7 +416,10 @@ private fun StatusChip(live: LiveSession) {
     val blink = rememberInfiniteTransition(label = "blink")
     val a by blink.animateFloat(1f, 0.25f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "a")
     Row(
-        Modifier.clip(CircleShape).background(c.surfaceRaised).padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.clip(CircleShape).background(c.surfaceRaised)
+            // Announced when it changes, so a runner hears "Auto-paused" without looking.
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(8.dp).graphicsLayer { alpha = if (reduced || live.status != SessionStatus.RECORDING) 1f else a }.clip(CircleShape).background(color))
@@ -427,10 +437,20 @@ private fun StatsView(live: LiveSession, units: UnitSystem) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceEvenly,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.testTag("hero-distance")) {
-            RollingNumber(Formatters.distance(live.distanceMeters, units), t.hero, c.onBackground)
-            Text(distanceUnit(units), style = MaterialTheme.typography.titleMedium, color = c.onSurfaceMuted)
+        val distanceText = Formatters.distance(live.distanceMeters, units)
+        val distanceLabel = stringResource(DsR.string.metric_distance)
+        BoxWithConstraints(Modifier.fillMaxWidth().testTag("hero-distance"), contentAlignment = Alignment.Center) {
+            // Large font sizes grow the hero up to 1.3×, and a long ride's "123.45" shrinks to
+            // fit the width instead of being clipped.
+            val capped = t.hero.cappedFontScale()
+            val fit = with(LocalDensity.current) { (maxWidth / (distanceText.length * 0.62f)).toSp() }
+            val heroStyle = if (capped.fontSize > fit) capped.copy(fontSize = fit, lineHeight = capped.lineHeight * (fit.value / capped.fontSize.value)) else capped
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                RollingNumber(distanceText, heroStyle, c.onBackground, description = "$distanceLabel $distanceText")
+                Text(distanceUnit(units), style = MaterialTheme.typography.titleMedium, color = c.onSurfaceMuted)
+            }
         }
+        val movingSpoken = Spoken.duration(live.movingTimeMs)
         val grid = buildList {
             add(Triple(stringResource(DsR.string.metric_moving_time), Formatters.duration(live.movingTimeMs), null as String?) to null as Color?)
             add(Triple(speedLabel(live.sport), Formatters.primarySpeed(live.sport, live.currentSpeed, units), speedUnit(live.sport, units)) to c.pace)
@@ -443,7 +463,12 @@ private fun StatsView(live: LiveSession, units: UnitSystem) {
             grid.chunked(2).forEach { row ->
                 Row(Modifier.fillMaxWidth()) {
                     row.forEach { (m, accent) ->
-                        MetricBlock(m.first, m.second, m.third, Modifier.weight(1f), valueStyle = t.metricXL.copy(fontSize = t.metricXL.fontSize * 0.75f), accent = accent, rolling = true)
+                        MetricBlock(
+                            m.first, m.second, m.third, Modifier.weight(1f),
+                            valueStyle = t.metricXL.copy(fontSize = t.metricXL.fontSize * 0.75f).cappedFontScale(),
+                            accent = accent, rolling = true,
+                            valueDescription = if (m.third == null && m.second == Formatters.duration(live.movingTimeMs)) movingSpoken else null,
+                        )
                     }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
@@ -460,7 +485,7 @@ private fun MapStatsCard(live: LiveSession, units: UnitSystem, modifier: Modifie
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         MetricBlock(stringResource(DsR.string.metric_distance), Formatters.distance(live.distanceMeters, units), distanceUnit(units), rolling = true, accent = c.distance)
-        MetricBlock(stringResource(DsR.string.metric_time), Formatters.duration(live.movingTimeMs), null, rolling = true)
+        MetricBlock(stringResource(DsR.string.metric_time), Formatters.duration(live.movingTimeMs), null, rolling = true, valueDescription = Spoken.duration(live.movingTimeMs))
         MetricBlock(speedLabel(live.sport), Formatters.primarySpeed(live.sport, live.currentSpeed, units), null, rolling = true, accent = c.pace)
     }
 }
@@ -529,6 +554,15 @@ fun LiveSessionBar(live: LiveSession, units: UnitSystem, onClick: () -> Unit, mo
         Spacer(Modifier.width(14.dp))
         Text(Formatters.duration(live.movingTimeMs), style = MasarTheme.type.metricS, color = c.onAccent.copy(alpha = 0.75f))
         Spacer(Modifier.weight(1f))
-        Icon(if (live.status == SessionStatus.PAUSED) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = c.onAccent)
+        // The bar opens the recorder; it shows the state in words and a chevron, never a
+        // pause/play glyph that looks like a button doing the opposite.
+        if (live.status == SessionStatus.PAUSED || live.status == SessionStatus.AUTO_PAUSED) {
+            Text(
+                stringResource(if (live.status == SessionStatus.PAUSED) R.string.record_status_paused else R.string.record_status_auto_paused),
+                style = MaterialTheme.typography.labelMedium, color = c.onAccent, maxLines = 1,
+            )
+            Spacer(Modifier.width(4.dp))
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.onAccent)
     }
 }
