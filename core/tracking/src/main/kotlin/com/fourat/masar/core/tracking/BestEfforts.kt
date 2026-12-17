@@ -32,14 +32,29 @@ object BestEfforts {
         return best.takeIf { it != Long.MAX_VALUE }
     }
 
-    /** Rebuilds cumulative moving time: gaps between segments (pauses) do not count. */
+    /**
+     * Rebuilds cumulative moving time. Gaps between segments (pauses) do not count. A long gap
+     * inside a segment counts in full when the athlete covered ground during it (a tunnel, a GPS
+     * dropout): counting it as zero would credit that distance for free and fake a record. A long
+     * gap with almost no ground covered is a stop (auto-pause) and does not count.
+     */
     fun movingTimeline(points: List<TrackPoint>): LongArray {
         val out = LongArray(points.size)
         for (k in 1 until points.size) {
-            val dt = points[k].timeMs - points[k - 1].timeMs
-            val counts = points[k].segment == points[k - 1].segment && dt in 1..30_000
+            val a = points[k - 1]
+            val b = points[k]
+            val dt = b.timeMs - a.timeMs
+            val counts = when {
+                a.segment != b.segment || dt <= 0 -> false
+                dt <= SHORT_GAP_MS -> true
+                else -> (b.distance - a.distance) / (dt / 1000.0) >= MOVING_ACROSS_GAP
+            }
             out[k] = out[k - 1] + if (counts) dt else 0
         }
         return out
     }
+
+    private const val SHORT_GAP_MS = 30_000L
+    /** m/s: slower than this across a long gap means the athlete was standing. */
+    private const val MOVING_ACROSS_GAP = 0.5
 }

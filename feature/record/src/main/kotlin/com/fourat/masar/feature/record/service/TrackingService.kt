@@ -172,7 +172,7 @@ class TrackingService : LifecycleService() {
         started = true
         settings = settingsRepo.current()
         simulated = saved.simulated
-        engine = TrackingEngine.restore(saved.state)
+        engine = TrackingEngine.restore(saved.state, saved.updatedAtMs)
         source = if (simulated) {
             val resumeAt = maxOf(saved.updatedAtMs, saved.state.lastCommitted?.timeMs ?: 0L) + 1_000
             SimulatedLocationSource(saved.state.sport, 1.0, saved.state.distance, resumeAt)
@@ -197,7 +197,7 @@ class TrackingService : LifecycleService() {
         while (lifecycleScope.isActive) {
             val e = engine ?: return
             val now = source?.now() ?: System.currentTimeMillis()
-            feedCadence(e, n)
+            feedCadence(e, n, now)
             publish(now)
             if (n % 5 == 0) checkpoint(now)
             n++
@@ -205,18 +205,18 @@ class TrackingService : LifecycleService() {
         }
     }
 
-    private fun feedCadence(e: TrackingEngine, tick: Int) {
+    private fun feedCadence(e: TrackingEngine, tick: Int, now: Long) {
         if (simulated) {
             val base = when (e.sport) { Sport.RUN -> 168; Sport.WALK -> 108; Sport.RIDE -> return }
-            e.onCadence(if (e.state.status == SessionStatus.RECORDING) base + (tick % 7) - 3 else 0)
+            e.onCadence(if (e.state.status == SessionStatus.RECORDING) base + (tick % 7) - 3 else 0, now)
             if (e.sport == Sport.RUN && e.state.status == SessionStatus.RECORDING) {
                 // Plausible demo heart rate: warms up over the first ~2 km, drifts with the terrain.
                 val d = e.state.distance
                 val warm = 1 - kotlin.math.exp(-d / 1200.0)
-                e.onHeartRate((134 + 22 * warm + 4 * kotlin.math.sin(d / 260.0) + (tick * 7919 % 3) - 1).toInt())
+                e.onHeartRate((134 + 22 * warm + 4 * kotlin.math.sin(d / 260.0) + (tick * 7919 % 3) - 1).toInt(), now)
             }
         } else {
-            cadence.cadence()?.let(e::onCadence)
+            cadence.cadence()?.let { e.onCadence(it, now) }
         }
     }
 
@@ -272,7 +272,7 @@ class TrackingService : LifecycleService() {
                 bus.publish(LiveSession())
                 stopEverything()
             }
-            is Command.HeartRate -> e.onHeartRate(cmd.bpm)
+            is Command.HeartRate -> e.onHeartRate(cmd.bpm, now)
         }
     }
 

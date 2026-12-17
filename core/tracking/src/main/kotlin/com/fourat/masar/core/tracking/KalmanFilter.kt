@@ -83,7 +83,8 @@ class KalmanLocationFilter(
     private var consecutiveRejects = 0
 
     sealed interface Result {
-        data class Accepted(val latitude: Double, val longitude: Double, val speed: Double) : Result
+        /** @param reseeded the filter jumped to this fix after several rejections: the step to it is not trustworthy. */
+        data class Accepted(val latitude: Double, val longitude: Double, val speed: Double, val reseeded: Boolean = false) : Result
         data class Rejected(val reason: RejectReason) : Result
     }
 
@@ -132,7 +133,7 @@ class KalmanLocationFilter(
             consecutiveRejects++
             if (consecutiveRejects >= RESEED_AFTER) {
                 seed(zx, zy, r, timeMs)
-                return Result.Accepted(lat, lon, 0.0)
+                return Result.Accepted(lat, lon, 0.0, reseeded = true)
             }
             return Result.Rejected(RejectReason.JUMP)
         }

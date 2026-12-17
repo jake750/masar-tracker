@@ -85,7 +85,7 @@ class TrackingEngineTest {
         samples.take(cut).forEach { first.onLocation(it) }
         // The checkpoint survives as JSON in the database; 20 s of fixes are lost while the process is dead.
         val json = Json.encodeToString(EngineState.serializer(), first.state)
-        val restored = TrackingEngine.restore(Json.decodeFromString(EngineState.serializer(), json))
+        val restored = TrackingEngine.restore(Json.decodeFromString(EngineState.serializer(), json), samples[cut - 1].timeMs)
         samples.drop(cut + 20).forEach { restored.onLocation(it) }
 
         assertThat(restored.state.distance).isWithin(reference.state.distance * 0.02).of(reference.state.distance)
@@ -96,7 +96,7 @@ class TrackingEngineTest {
         val samples = RouteSimulator(noise = false, laps = 0.5).samples(t0).toList()
         val first = TrackingEngine.start(Sport.RUN, t0, false, 1000.0)
         samples.take(300).forEach { first.onLocation(it) }
-        val restored = TrackingEngine.restore(first.state)
+        val restored = TrackingEngine.restore(first.state, samples[299].timeMs)
         val before = restored.state
         // A source whose clock restarted behind the checkpoint replays earlier fixes: none may count.
         samples.take(100).forEach {
@@ -117,7 +117,8 @@ class TrackingEngineTest {
 
     @Test fun `heart rate feeds average and max, absurd values are ignored`() {
         val e = TrackingEngine.start(Sport.RUN, t0, true, 1000.0)
-        listOf(120, 140, 160, 400, 10).forEach(e::onHeartRate)
+        e.onLocation(LocationSample(t0, 36.83, 10.23, 5f))
+        listOf(120, 140, 160, 400, 10).forEach { e.onHeartRate(it, t0 + 1_000) }
         assertThat(e.state.hrMax).isEqualTo(160)
         assertThat(e.state.hrSum / e.state.hrCount).isEqualTo(140)
     }
