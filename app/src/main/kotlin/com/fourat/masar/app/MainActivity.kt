@@ -1,6 +1,7 @@
 package com.fourat.masar.app
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -50,7 +51,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val settings = settingsRepo.settings.map<UserSettings, UserSettings?> { it }.stateIn(lifecycleScope, SharingStarted.Eagerly, null)
         splash.setKeepOnScreenCondition { settings.value == null }
-        if (savedInstanceState == null) pending.value = parse(intent)
+        if (savedInstanceState == null) { debugSimulation(intent); pending.value = parse(intent) }
 
         // A recording that outlived the process (killed by the system or an OEM task killer):
         // re-attach now that we are in the foreground and allowed to start the service.
@@ -74,7 +75,22 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        debugSimulation(intent)
         parse(intent)?.let { pending.value = it }
+    }
+
+    /**
+     * Debug builds only: `masar://record?sport=RUN&simspeed=8` starts the simulated route faster
+     * than real time (sample timestamps stay realistic), for emulator checks and screenshots.
+     */
+    private fun debugSimulation(intent: Intent?) {
+        if (!BuildConfig.DEBUG) return
+        val data = intent?.data ?: return
+        val speed = data.getQueryParameter("simspeed")?.toDoubleOrNull() ?: return
+        val sport = data.getQueryParameter("sport")?.let { runCatching { com.fourat.masar.core.model.Sport.valueOf(it) }.getOrNull() }
+            ?: com.fourat.masar.core.model.Sport.RUN
+        controller.start(sport, simulate = true, simulationSpeed = speed.coerceIn(1.0, 20.0))
+        intent.data = Uri.parse("masar://record")
     }
 
     private fun parse(intent: Intent?): LaunchAction? {
@@ -82,7 +98,7 @@ class MainActivity : AppCompatActivity() {
         val data = intent.data
         return when {
             data != null && data.scheme == "masar" && (data.host == "challenge" || data.host == "progress") -> LaunchAction.Challenge(data.toString())
-            data != null && data.scheme == "masar" && data.host == "record" -> LaunchAction.StartRecording(data.getQueryParameter("sport"))
+            data != null && data.scheme == "masar" && data.host == "record" -> if (data.getQueryParameter("start") == "1") LaunchAction.StartRecording(null) else LaunchAction.OpenRecord
             intent.getBooleanExtra(EXTRA_START, false) -> LaunchAction.StartRecording(intent.getStringExtra(EXTRA_SPORT))
             intent.getBooleanExtra(EXTRA_OPEN_RECORD, false) -> LaunchAction.OpenRecord
             else -> null

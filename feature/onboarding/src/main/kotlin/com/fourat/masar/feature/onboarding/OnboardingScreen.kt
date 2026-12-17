@@ -44,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -98,9 +99,11 @@ fun OnboardingScreen(onDone: () -> Unit, permissions: @Composable (onComplete: (
         Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
             Dots(page, pages)
             Spacer(Modifier.weight(1f))
-            if (page < 2) Text(
+            // Kept in layout on every page so the dots don't jump when it hides.
+            Text(
                 stringResource(R.string.skip), style = MaterialTheme.typography.labelLarge, color = c.onSurfaceMuted,
-                modifier = Modifier.clip(CircleShape).clickable(role = Role.Button) { page = 2 }.padding(10.dp),
+                modifier = Modifier.alpha(if (page < 2) 1f else 0f).clip(CircleShape)
+                    .clickable(enabled = page < 2, role = Role.Button) { page = 2 }.padding(10.dp),
             )
         }
         AnimatedContent(
