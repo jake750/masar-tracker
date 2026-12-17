@@ -40,11 +40,11 @@ class RouteSimulator(
     }
 
     /** Generates fixes every [intervalMs] from [startTimeMs] until the route is complete. */
-    fun samples(startTimeMs: Long, intervalMs: Long = 1_000): Sequence<LocationSample> = sequence {
+    fun samples(startTimeMs: Long, intervalMs: Long = 1_000, fromDistance: Double = 0.0): Sequence<LocationSample> = sequence {
         var t = startTimeMs
-        var travelled = 0.0
+        var travelled = fromDistance.coerceIn(0.0, totalDistance)
         var stopRemainingMs = 0L
-        var stopped = false
+        var stopped = fromDistance > totalDistance * 0.42
         val stopAt = totalDistance * 0.42
         var pace = speed
         while (travelled <= totalDistance) {

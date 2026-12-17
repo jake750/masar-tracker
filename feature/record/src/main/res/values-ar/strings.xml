@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="record_ready_title">جاهز حين تكون جاهزًا</string>
+    <string name="record_start">ابدأ</string>
+    <string name="record_start_cd">ابدأ تسجيل %1$s</string>
+    <string name="record_pause">إيقاف مؤقت</string>
+    <string name="record_resume">استئناف</string>
+    <string name="record_finish">إنهاء</string>
+    <string name="record_lock">قفل أزرار الشاشة</string>
+    <string name="record_unlock">اضغط مطوّلًا لفتح القفل</string>
+    <string name="record_show_map">عرض الخريطة</string>
+    <string name="record_show_stats">عرض الأرقام</string>
+    <string name="record_minimize">تصغير</string>
+    <string name="record_status_recording">جارٍ التسجيل</string>
+    <string name="record_status_auto_paused">إيقاف تلقائي · تحرّك لتستأنف</string>
+    <string name="record_status_paused">متوقف مؤقتًا</string>
+    <string name="record_status_acquiring">بانتظار إشارة GPS…</string>
+    <string name="record_simulated">مسار محاكى</string>
+    <string name="record_auto_pause_on">الإيقاف التلقائي مفعّل</string>
+    <string name="record_auto_pause_off">الإيقاف التلقائي معطّل</string>
+    <string name="record_cadence">الخطوات</string>
+    <string name="record_spm">خطوة/د</string>
+    <string name="record_split_title">%1$s %2$d</string>
+    <string name="record_split_unit_km">الكيلومتر</string>
+    <string name="record_split_unit_mi">الميل</string>
+    <string name="record_too_short_title">نشاط قصير جدًا</string>
+    <string name="record_too_short_body">سُجّل أقل من 50 مترًا. هل تحفظه أم تحذفه؟</string>
+    <string name="record_save_anyway">احفظه</string>
+    <string name="record_discard">احذف</string>
+    <string name="record_keep_going">أكمل</string>
+    <string name="record_discard_title">حذف هذا النشاط؟</string>
+    <string name="record_discard_body">سيُحذف المسار والأرقام نهائيًا.</string>
+    <string name="record_live_bar_cd">نشاط قيد التسجيل، افتح المسجّل</string>
+
+    <string name="perm_title_location">مسارك يحتاج موقعك</string>
+    <string name="perm_body_location">يستخدم «مسار» الـGPS الدقيق أثناء التسجيل فقط، ليرسم مسارك ويقيس المسافة والإيقاع. لا يغادر شيء هاتفك.</string>
+    <string name="perm_title_notifications">أرقامك على شاشة القفل</string>
+    <string name="perm_body_notifications">إشعار التسجيل يُبقي التتبّع يعمل والشاشة مطفأة، ويتيح لك الإيقاف دون فتح القفل.</string>
+    <string name="perm_title_activity">الخطوات والإيقاع</string>
+    <string name="perm_body_activity">يقرأ عدّاد الخطوات ليعرض عدد خطواتك في الدقيقة. اختياري.</string>
+    <string name="perm_title_battery">تتبّع لا ينقطع</string>
+    <string name="perm_body_battery">بعض الهواتف توقف التطبيقات في الخلفية لتوفير البطارية. اسمح لـ«مسار» بالعمل دون قيود حتى لا يُقطع تسجيل طويل.</string>
+    <string name="perm_allow">سماح</string>
+    <string name="perm_not_now">ليس الآن</string>
+    <string name="perm_open_settings">فتح الإعدادات</string>
+    <string name="perm_denied_location">الموقع مغلق لـ«مسار». فعّل الموقع الدقيق من الإعدادات لتسجّل.</string>
+    <string name="perm_no_background">لا يطلب «مسار» الموقع «طوال الوقت»: التسجيل يعمل كخدمة ظاهرة في المقدمة.</string>
+
+    <string name="notif_channel">التسجيل</string>
+    <string name="notif_channel_desc">الأرقام المباشرة أثناء تسجيل نشاط</string>
+    <string name="notif_alerts_channel">تنبيهات التسجيل</string>
+    <string name="notif_title">%1$s · %2$s %3$s</string>
+    <string name="notif_paused">متوقف مؤقتًا</string>
+    <string name="notif_resume_needed_title">نشاطك متوقف مؤقتًا</string>
+    <string name="notif_resume_needed_body">أوقف أندرويد «مسار» في الخلفية. اضغط لمتابعة التسجيل، لم يضِع شيء.</string>
+    <string name="notif_watch_start_title">البدء من ساعتك؟</string>
+    <string name="notif_watch_start_body">اضغط لبدء التسجيل على هاتفك.</string>
+
+    <string name="announce_split">%1$s %2$d. الإيقاع %3$d دقائق و%4$d ثانية.</string>
+    <string name="announce_split_speed">%1$s %2$d. %3$s في الساعة.</string>
+</resources>

@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "b1a8ff0189f3b98445acb5d664eba737",
+    "identityHash": "7cab4ccf11835d4551eca7c0eb730206",
     "entities": [
       {
         "tableName": "workouts",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sport` TEXT NOT NULL, `title` TEXT NOT NULL, `startTimeMs` INTEGER NOT NULL, `endTimeMs` INTEGER NOT NULL, `movingTimeMs` INTEGER NOT NULL, `distanceMeters` REAL NOT NULL, `elevationGain` REAL NOT NULL, `elevationLoss` REAL NOT NULL, `maxSpeed` REAL NOT NULL, `averageHeartRate` INTEGER, `maxHeartRate` INTEGER, `calories` INTEGER NOT NULL, `polyline` TEXT NOT NULL, `splitsJson` TEXT NOT NULL, `source` TEXT NOT NULL, `healthConnectId` TEXT)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sport` TEXT NOT NULL, `title` TEXT NOT NULL, `startTimeMs` INTEGER NOT NULL, `endTimeMs` INTEGER NOT NULL, `movingTimeMs` INTEGER NOT NULL, `distanceMeters` REAL NOT NULL, `elevationGain` REAL NOT NULL, `elevationLoss` REAL NOT NULL, `maxSpeed` REAL NOT NULL, `averageHeartRate` INTEGER, `maxHeartRate` INTEGER, `calories` INTEGER NOT NULL, `averageCadence` INTEGER, `polyline` TEXT NOT NULL, `splitsJson` TEXT NOT NULL, `source` TEXT NOT NULL, `healthConnectId` TEXT)",
         "fields": [
           {
             "fieldPath": "id",
@@ -83,6 +83,11 @@
             "columnName": "calories",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "averageCadence",
+            "columnName": "averageCadence",
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "polyline",
@@ -313,7 +318,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b1a8ff0189f3b98445acb5d664eba737')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7cab4ccf11835d4551eca7c0eb730206')"
     ]
   }
 }

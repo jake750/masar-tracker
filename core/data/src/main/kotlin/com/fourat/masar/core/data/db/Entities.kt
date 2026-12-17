@@ -21,6 +21,7 @@ data class WorkoutEntity(
     val averageHeartRate: Int?,
     val maxHeartRate: Int?,
     val calories: Int,
+    val averageCadence: Int?,
     val polyline: String,
     val splitsJson: String,
     val source: WorkoutSource,

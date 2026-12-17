@@ -19,6 +19,8 @@ data class LiveSession(
     val elevationGain: Double = 0.0,
     val altitude: Double? = null,
     val heartRate: Int? = null,
+    /** Steps per minute from the phone's step counter. */
+    val cadence: Int? = null,
     val gpsAccuracy: Float? = null,
     val splits: List<Split> = emptyList(),
     val lastPoint: LatLng? = null,

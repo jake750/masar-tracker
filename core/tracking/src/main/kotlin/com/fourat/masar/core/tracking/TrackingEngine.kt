@@ -38,6 +38,9 @@ data class EngineState(
     val hrSum: Long = 0,
     val hrCount: Int = 0,
     val hrMax: Int? = null,
+    val cadence: Int? = null,
+    val cadenceSum: Long = 0,
+    val cadenceCount: Int = 0,
     val pointCount: Int = 0,
     /** Set after process death: the next step bridges the outage and is counted only if plausible. */
     val bridgeGap: Boolean = false,
@@ -204,6 +207,17 @@ class TrackingEngine private constructor(initial: EngineState) {
         )
     }
 
+    /** Steps per minute; only counted towards the average while moving. */
+    fun onCadence(spm: Int) {
+        if (spm !in 0..260) return
+        val s = state
+        state = if (s.status == SessionStatus.RECORDING && spm > 0) {
+            s.copy(cadence = spm, cadenceSum = s.cadenceSum + spm, cadenceCount = s.cadenceCount + 1)
+        } else {
+            s.copy(cadence = spm)
+        }
+    }
+
     fun pause(nowMs: Long): Boolean {
         val s = state
         if (s.status != SessionStatus.RECORDING && s.status != SessionStatus.AUTO_PAUSED && s.status != SessionStatus.ACQUIRING) return false
@@ -255,6 +269,7 @@ class TrackingEngine private constructor(initial: EngineState) {
             elevationGain = s.elevation.gain,
             altitude = s.elevation.smoothed,
             heartRate = s.heartRate,
+            cadence = s.cadence?.takeIf { s.status == SessionStatus.RECORDING },
             gpsAccuracy = s.lastAccuracy,
             splits = s.splitState.splits,
             lastPoint = s.lastCommitted?.let { LatLng(it.latitude, it.longitude) },

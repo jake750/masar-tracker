@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="record_ready_title">Ready when you are</string>
+    <string name="record_start">Start</string>
+    <string name="record_start_cd">Start recording a %1$s</string>
+    <string name="record_pause">Pause</string>
+    <string name="record_resume">Resume</string>
+    <string name="record_finish">Finish</string>
+    <string name="record_lock">Lock screen controls</string>
+    <string name="record_unlock">Hold to unlock</string>
+    <string name="record_show_map">Show map</string>
+    <string name="record_show_stats">Show stats</string>
+    <string name="record_minimize">Minimise</string>
+    <string name="record_status_recording">Recording</string>
+    <string name="record_status_auto_paused">Auto-paused · start moving to resume</string>
+    <string name="record_status_paused">Paused</string>
+    <string name="record_status_acquiring">Waiting for GPS…</string>
+    <string name="record_simulated">Simulated route</string>
+    <string name="record_auto_pause_on">Auto-pause on</string>
+    <string name="record_auto_pause_off">Auto-pause off</string>
+    <string name="record_cadence">Cadence</string>
+    <string name="record_spm">spm</string>
+    <string name="record_split_title">%1$s %2$d</string>
+    <string name="record_split_unit_km">Kilometre</string>
+    <string name="record_split_unit_mi">Mile</string>
+    <string name="record_too_short_title">That was a short one</string>
+    <string name="record_too_short_body">Less than 50 m recorded. Save it anyway, or discard it?</string>
+    <string name="record_save_anyway">Save anyway</string>
+    <string name="record_discard">Discard</string>
+    <string name="record_keep_going">Keep going</string>
+    <string name="record_discard_title">Discard this activity?</string>
+    <string name="record_discard_body">The route and stats will be deleted. This can\'t be undone.</string>
+    <string name="record_live_bar_cd">Activity in progress, open recorder</string>
+
+    <string name="perm_title_location">Your route needs your location</string>
+    <string name="perm_body_location">Masar uses precise GPS only while you record, to draw your route and measure distance and pace. Nothing leaves your phone.</string>
+    <string name="perm_title_notifications">Live stats on your lock screen</string>
+    <string name="perm_body_notifications">A notification keeps the recording alive with the screen off and lets you pause without unlocking.</string>
+    <string name="perm_title_activity">Steps and cadence</string>
+    <string name="perm_body_activity">Lets Masar read the step counter to show your cadence. Optional.</string>
+    <string name="perm_title_battery">Keep tracking reliable</string>
+    <string name="perm_body_battery">Some phones stop apps in the background to save battery. Allow Masar to run unrestricted so a long run is never cut short.</string>
+    <string name="perm_allow">Allow</string>
+    <string name="perm_not_now">Not now</string>
+    <string name="perm_open_settings">Open settings</string>
+    <string name="perm_denied_location">Location is off for Masar. Turn on precise location in settings to record.</string>
+    <string name="perm_no_background">Masar never asks for \"all the time\" location: recording runs as a visible foreground service.</string>
+
+    <string name="notif_channel">Recording</string>
+    <string name="notif_channel_desc">Live stats while an activity is recorded</string>
+    <string name="notif_alerts_channel">Recording alerts</string>
+    <string name="notif_title">%1$s · %2$s %3$s</string>
+    <string name="notif_paused">Paused</string>
+    <string name="notif_resume_needed_title">Your activity is paused</string>
+    <string name="notif_resume_needed_body">Android stopped Masar in the background. Tap to continue recording, nothing was lost.</string>
+    <string name="notif_watch_start_title">Start from your watch?</string>
+    <string name="notif_watch_start_body">Tap to start recording on your phone.</string>
+
+    <string name="announce_split">%1$s %2$d. Pace %3$d minutes %4$d seconds.</string>
+    <string name="announce_split_speed">%1$s %2$d. %3$s per hour.</string>
+</resources>

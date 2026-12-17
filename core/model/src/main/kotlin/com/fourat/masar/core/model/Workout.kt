@@ -17,6 +17,7 @@ data class Workout(
     val averageHeartRate: Int? = null,
     val maxHeartRate: Int? = null,
     val calories: Int = 0,
+    val averageCadence: Int? = null,
     /** Google encoded polyline of the simplified route, for thumbnails and quick maps. */
     val polyline: String = "",
     val splits: List<Split> = emptyList(),
