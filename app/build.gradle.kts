@@ -59,6 +59,26 @@ android {
     androidResources { generateLocaleConfig = true }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     testOptions { unitTests.isIncludeAndroidResources = true }
+    // MapLibre's native code is most of a 54 MB universal APK. Release APKs for testers are
+    // split per CPU plus one universal APK for emulators and anyone unsure;
+    // the Play Store gets the AAB, which splits by itself. Debug builds stay one APK.
+    splits {
+        abi {
+            isEnable = gradle.startParameter.taskNames.any { it.contains("assemble", ignoreCase = true) && it.contains("release", ignoreCase = true) }
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = true
+        }
+    }
+    lint {
+        // Lints every module the app depends on; issues that predate CI live in the baseline,
+        // new errors fail the build.
+        checkDependencies = true
+        abortOnError = true
+        warningsAsErrors = false
+        checkReleaseBuilds = false
+        baseline = file("lint-baseline.xml")
+    }
 }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }

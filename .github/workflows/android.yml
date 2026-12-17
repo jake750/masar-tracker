@@ -34,8 +34,35 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "tag=v$name" >> "$GITHUB_OUTPUT"
 
+      - name: Style (ktlint)
+        # The standalone CLI: no Gradle task graph, so it doesn't trigger code generation.
+        run: |
+          curl -sSL -o "$RUNNER_TEMP/ktlint" https://github.com/pinterest/ktlint/releases/download/1.7.1/ktlint
+          chmod +x "$RUNNER_TEMP/ktlint"
+          "$RUNNER_TEMP/ktlint" --relative "**/src/**/*.kt" "**/*.gradle.kts" "!**/build/**"
+
       - name: Unit tests
         run: ./gradlew :core:tracking:test testDebugUnitTest --console=plain
+
+      - name: Android lint
+        run: |
+          if [ -f app/lint-baseline.xml ] && [ -f wear/lint-baseline.xml ]; then
+            ./gradlew :app:lintDebug :wear:lintDebug --console=plain
+          else
+            echo "::warning::No lint baseline yet: this run creates one (lint-reports artifact) to commit."
+            ./gradlew :app:lintDebug :wear:lintDebug -Dlint.baselines.continue=true --console=plain
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lint-reports
+          path: |
+            app/build/reports/lint-results-debug.html
+            wear/build/reports/lint-results-debug.html
+            app/lint-baseline.xml
+            wear/lint-baseline.xml
+          if-no-files-found: ignore
 
       - name: Decode signing key
         env:
@@ -48,21 +75,29 @@ jobs:
             echo "::warning::No MASAR_KEYSTORE_BASE64 secret: release APKs are signed with the debug key."
           fi
 
-      - name: Release APKs (phone + Wear OS)
+      - name: Release APKs and AAB (phone + Wear OS)
         env:
           MASAR_KEYSTORE_PASSWORD: ${{ secrets.MASAR_KEYSTORE_PASSWORD }}
           MASAR_KEY_ALIAS: ${{ secrets.MASAR_KEY_ALIAS }}
           MASAR_KEY_PASSWORD: ${{ secrets.MASAR_KEY_PASSWORD }}
         run: |
           ./gradlew :app:assembleRelease :wear:assembleRelease --console=plain
+          ./gradlew :app:bundleRelease --console=plain
+          v="${{ steps.version.outputs.name }}"
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/masar-${{ steps.version.outputs.name }}-phone.apk"
-          cp wear/build/outputs/apk/release/wear-release.apk "dist/masar-${{ steps.version.outputs.name }}-wear.apk"
+          # One APK per CPU for testers (arm64 fits almost every phone), a universal one, and the AAB for Play.
+          for abi in arm64-v8a armeabi-v7a x86_64 universal; do
+            cp "app/build/outputs/apk/release/app-$abi-release.apk" "dist/masar-$v-phone-$abi.apk"
+          done
+          cp app/build/outputs/bundle/release/app-release.aab "dist/masar-$v-phone.aab"
+          cp wear/build/outputs/apk/release/wear-release.apk "dist/masar-$v-wear.apk"
 
       - uses: actions/upload-artifact@v4
         with:
           name: masar-apks
-          path: dist/*.apk
+          path: |
+            dist/*.apk
+            dist/*.aab
 
       - name: Release when the version is new
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.MASAR_KEYSTORE_PATH != ''
@@ -73,4 +108,4 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "$tag already released"; exit 0
           fi
-          gh release create "$tag" dist/*.apk --title "Masar $tag" --generate-notes
+          gh release create "$tag" dist/*.apk dist/*.aab --title "Masar $tag" --generate-notes
