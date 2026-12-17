@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">مسار</string>
+    <string name="tab_today">اليوم</string>
+    <string name="tab_activities">الأنشطة</string>
+    <string name="tab_progress">التقدّم</string>
+    <string name="tab_challenges">التحديات</string>
+    <string name="record">تسجيل</string>
+    <string name="channel_watch">الساعة</string>
+    <string name="watch_start_title">البدء من ساعتك؟</string>
+    <string name="watch_start_body">اضغط لبدء التسجيل على هاتفك.</string>
+    <string name="widget_label">تقدّم الأسبوع</string>
+    <string name="widget_description">مسافة هذا الأسبوع وزر بدء سريع.</string>
+    <string name="w_this_week">هذا الأسبوع</string>
+    <string name="w_goal">الهدف %1$s %2$s</string>
+    <string name="w_start">ابدأ</string>
+    <string name="w_pause">إيقاف مؤقت</string>
+    <string name="w_resume">استئناف</string>
+    <string name="w_recording">يسجّل</string>
+    <string name="w_paused">متوقف</string>
+    <string name="w_km">كم</string>
+    <string name="w_mi">ميل</string>
+</resources>

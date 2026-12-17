@@ -67,7 +67,13 @@ class RecordViewModel @Inject constructor(
 
     fun start(sport: Sport) {
         stopPreview()
-        controller.start(sport, settings.value.simulateGps)
+        viewModelScope.launch { controller.start(sport, settingsRepo.current().simulateGps) }
+    }
+
+    /** Widget / deep-link start: reads the stored settings, not the possibly not-yet-loaded state. */
+    fun startFromSaved() {
+        stopPreview()
+        viewModelScope.launch { val s = settingsRepo.current(); controller.start(s.lastSport, s.simulateGps) }
     }
 
     fun pause() = controller.pause()

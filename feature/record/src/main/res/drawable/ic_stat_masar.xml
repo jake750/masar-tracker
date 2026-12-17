@@ -1,8 +1,5 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <!-- Masar mark: a path that climbs and turns, as one stroke -->
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.6"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M4,19 L4,12 A4,4 0 0 1 12,12 L12,12 A4,4 0 0 0 20,12 L20,5" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M20,3.2 a1.8,1.8 0 1,1 -0.01,0z" />
+    <path android:pathData="M3.48,21.50 L4.38,20.92 L5.24,20.26 L6.05,19.54 L6.80,18.76 L7.48,17.92 L8.10,17.04 L8.64,16.11 L9.11,15.16 L9.49,14.19 L9.79,13.20 L10.00,12.22 L10.13,11.23 L10.18,10.27 L10.15,9.33 L10.04,8.42 L9.86,7.56 L9.61,6.74 L9.30,5.98 L8.94,5.29 L8.53,4.66 L8.07,4.11 L7.59,3.63 L7.09,3.24 L6.57,2.93 L6.04,2.70 L5.53,2.56 L5.02,2.50 L4.54,2.52 L4.09,2.62 L3.69,2.79 L3.33,3.03 L3.03,3.33 L2.79,3.69 L2.62,4.09 L2.52,4.54 L2.50,5.02 L2.56,5.53 L2.70,6.04 L2.93,6.57 L3.24,7.09 L3.63,7.59 L4.11,8.07 L4.66,8.53 L5.29,8.94 L5.98,9.30 L6.74,9.61 L7.56,9.86 L8.42,10.04 L9.33,10.15 L10.27,10.18 L11.23,10.13 L12.22,10.00 L13.20,9.79 L14.19,9.49 L15.16,9.11 L16.11,8.64 L17.04,8.10 L17.92,7.48 L18.76,6.80 L19.54,6.05 L20.26,5.24 L20.92,4.38 L21.50,3.48" android:strokeColor="#FFFFFF" android:strokeWidth="2.816470588235294" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"/>
+    <path android:pathData="M1.36,21.50 a2.123529411764706,2.123529411764706 0 1,0 4.25,0 a2.123529411764706,2.123529411764706 0 1,0 -4.25,0" android:fillColor="#FFFFFF"/>
 </vector>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Masar</string>
+    <string name="tab_today">Today</string>
+    <string name="tab_activities">Activities</string>
+    <string name="tab_progress">Progress</string>
+    <string name="tab_challenges">Challenges</string>
+    <string name="record">Record</string>
+    <string name="channel_watch">Watch</string>
+    <string name="watch_start_title">Start from your watch?</string>
+    <string name="watch_start_body">Tap to start recording on your phone.</string>
+    <string name="widget_label">Weekly progress</string>
+    <string name="widget_description">This week\'s distance and a one-tap start.</string>
+    <string name="w_this_week">This week</string>
+    <string name="w_goal">Goal %1$s %2$s</string>
+    <string name="w_start">Start</string>
+    <string name="w_pause">Pause</string>
+    <string name="w_resume">Resume</string>
+    <string name="w_recording">Recording</string>
+    <string name="w_paused">Paused</string>
+    <string name="w_km">km</string>
+    <string name="w_mi">mi</string>
+</resources>
