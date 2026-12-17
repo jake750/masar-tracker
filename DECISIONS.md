@@ -88,6 +88,7 @@ An outside review drove the compiled engine with field scenarios (multipath burs
 - **Challenge links are bounded:** at most 64 KB before and after decompression (a few hundred bytes can no longer inflate into megabytes) and at most 50 members.
 - **Health Connect is honest:** simulated workouts are never written; every record has a client id `masar-<id>-<kind>` with a version, so a retried sync replaces instead of duplicating, and deleting a workout in Masar deletes its records there. `READ_EXERCISE` was dropped (it only fed a counter in Settings). The rationale link opens a real privacy screen, not the home screen.
 - **Backups:** the workout database goes to the cloud only when the backup is end-to-end encrypted (`clientSideEncryption`, `disableIfNoEncryptionCapabilities`); a phone-to-phone transfer carries everything. An in-progress session restored from a backup is days old, so it is saved or dropped, never resumed.
+- **"Approximate" location is a grant, not a refusal.** Found on the emulator during the review: the card treated it as "don't ask again" and sent people to settings. It now asks once more (Android shows its "change to precise" dialog) and opens settings only if that answer is approximate too.
 - **Altitude is above sea level on Android 14+** (`AltitudeConverter`); GNSS altitude is height above the WGS84 ellipsoid, which differs from sea level by tens of metres. Older Android versions keep the ellipsoidal value (gain and loss are unaffected; only the absolute altitude is offset).
 
 **Watch, widget, performance**
@@ -103,5 +104,5 @@ An outside review drove the compiled engine with field scenarios (multipath burs
 - The streak survives the start of a week until that week ends; external links (Play Store, dontkillmyapp) can't crash when nothing handles them; the follow map stops re-centring once you pan and offers a "back to my position" button; the route breaks at pauses and is coloured by ~240 pieces instead of a 24-stop gradient; the live bar shows the state in words and a chevron, not a pause glyph; approximate-only location gets its own explanation.
 
 **Build and CI**
-- Release APKs are split per CPU (MapLibre's native libraries are most of the 54 MB universal APK) plus a universal APK; CI also builds the AAB.
+- Release APKs are split per CPU (arm64 18 MB, armeabi-v7a 14 MB, x86_64 18 MB, against 54 MB universal: MapLibre's native libraries are most of it) plus the universal APK; CI also builds the AAB (27 MB). All are signed with the release key (`CN=Masar`) from repository secrets.
 - CI runs ktlint (the standalone CLI; rules in `.editorconfig`) and Android lint with a baseline for issues that predate it; new lint errors fail the build. The ktlint Gradle plugin was tried first and dropped: it pulls code generation for every variant into its task graph, which took over 40 minutes on the development laptop.
