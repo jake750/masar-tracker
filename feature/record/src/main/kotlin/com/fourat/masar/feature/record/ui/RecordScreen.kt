@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -56,6 +57,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -76,6 +79,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -104,6 +108,7 @@ import com.fourat.masar.core.designsystem.format.sportName
 import com.fourat.masar.core.designsystem.theme.LocalReducedMotion
 import com.fourat.masar.core.designsystem.theme.MasarMotion
 import com.fourat.masar.core.designsystem.theme.MasarTheme
+import com.fourat.masar.core.designsystem.theme.motionOr
 import com.fourat.masar.core.map.CameraMode
 import com.fourat.masar.core.map.RouteMap
 import com.fourat.masar.core.model.GpsSignal
@@ -281,6 +286,8 @@ private fun AutoPauseChip(on: Boolean, onToggle: () -> Unit) {
 
 private enum class Controls { RUNNING, PAUSED, LOCKED }
 
+private val CONTROLS_BOTTOM = 20.dp
+
 @Composable
 private fun LiveRecording(vm: RecordViewModel, live: LiveSession, units: UnitSystem, onClose: () -> Unit) {
     val c = MasarTheme.colors
@@ -291,6 +298,20 @@ private fun LiveRecording(vm: RecordViewModel, live: LiveSession, units: UnitSys
     val route by vm.route.collectAsStateWithLifecycle()
     val paused = live.status == SessionStatus.PAUSED
     val bg by animateColorAsState(if (paused) c.surfaceSunken else c.background, MasarMotion.gentle(), label = "bg")
+    val controls = when {
+        locked -> Controls.LOCKED
+        paused -> Controls.PAUSED
+        else -> Controls.RUNNING
+    }
+    // The paused controls are about twice as tall as the running ones, and taller still with large
+    // fonts, so the map card sits on their measured height instead of a fixed offset.
+    val density = LocalDensity.current
+    val controlHeights = remember { mutableStateMapOf<Controls, Dp>() }
+    val cardBottom by animateDpAsState(
+        CONTROLS_BOTTOM + (controlHeights[controls] ?: 92.dp) + 20.dp,
+        motionOr(MasarMotion.soft()),
+        label = "card-bottom",
+    )
 
     Box(Modifier.fillMaxSize().background(bg)) {
         AnimatedContent(showMap, label = "view", transitionSpec = {
@@ -298,8 +319,8 @@ private fun LiveRecording(vm: RecordViewModel, live: LiveSession, units: UnitSys
         }) { map ->
             if (map) {
                 Box(Modifier.fillMaxSize()) {
-                    RouteMap(route, Modifier.fillMaxSize(), cameraMode = CameraMode.FOLLOW, fallbackCenter = live.lastPoint, bottomInset = 250.dp)
-                    MapStatsCard(live, units, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 132.dp))
+                    RouteMap(route, Modifier.fillMaxSize(), cameraMode = CameraMode.FOLLOW, fallbackCenter = live.lastPoint, bottomInset = cardBottom + 118.dp)
+                    MapStatsCard(live, units, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = cardBottom))
                 }
             } else {
                 StatsView(live, units)
@@ -318,12 +339,7 @@ private fun LiveRecording(vm: RecordViewModel, live: LiveSession, units: UnitSys
         }
         SplitToast(live.splits, live.sport, units, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp))
 
-        val controls = when {
-            locked -> Controls.LOCKED
-            paused -> Controls.PAUSED
-            else -> Controls.RUNNING
-        }
-        Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp).fillMaxWidth()) {
+        Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = CONTROLS_BOTTOM).fillMaxWidth()) {
             AnimatedContent(
                 controls,
                 label = "controls",
@@ -333,8 +349,9 @@ private fun LiveRecording(vm: RecordViewModel, live: LiveSession, units: UnitSys
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) { mode ->
+                val measured = Modifier.fillMaxWidth().onSizeChanged { controlHeights[mode] = with(density) { it.height.toDp() } }
                 when (mode) {
-                    Controls.RUNNING -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    Controls.RUNNING -> Row(measured, horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         CircleIconButton(Icons.Rounded.Lock, stringResource(R.string.record_lock), { locked = true }, size = 60.dp)
                         CircleIconButton(
                             Icons.Rounded.Pause, stringResource(R.string.record_pause), vm::pause,
@@ -347,7 +364,7 @@ private fun LiveRecording(vm: RecordViewModel, live: LiveSession, units: UnitSys
                             { showMap = !showMap }, size = 60.dp,
                         )
                     }
-                    Controls.PAUSED -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    Controls.PAUSED -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = measured) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                             CircleIconButton(
                                 Icons.Rounded.PlayArrow, stringResource(R.string.record_resume), vm::resume,
@@ -365,7 +382,7 @@ private fun LiveRecording(vm: RecordViewModel, live: LiveSession, units: UnitSys
                             Text(stringResource(R.string.record_discard), color = c.danger, style = MaterialTheme.typography.labelLarge)
                         }
                     }
-                    Controls.LOCKED -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    Controls.LOCKED -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = measured) {
                         HoldToConfirmButton(
                             Icons.Rounded.LockOpen, stringResource(R.string.record_unlock),
                             onConfirm = { locked = false }, size = 80.dp,
