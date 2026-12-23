@@ -2,10 +2,15 @@ package com.fourat.masar.core.data
 
 import com.fourat.masar.core.data.repo.Weeks
 import com.google.common.truth.Truth.assertThat
+import java.time.Duration
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.util.Locale
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 /** Weekly goals, streaks and challenges across time zones, DST and locales. */
@@ -53,5 +58,12 @@ class WeeksTest {
         // A missed week still ends it.
         assertThat(Weeks.streak(listOf(at(tunis, 12, 3)), mondayMorning, tunis, Locale.FRANCE)).isEqualTo(0)
         assertThat(Weeks.streak(emptyList(), mondayMorning, tunis, Locale.FRANCE)).isEqualTo(0)
+    }
+
+    @Test fun hours_tellAScreenLeftOpenThatANewDayBegan() = runTest {
+        val start = LocalDate.of(2026, 12, 20).atTime(22, 40).atZone(tunis)
+        val seen = Weeks.hours { start.plus(Duration.ofMillis(testScheduler.currentTime)) }.take(3).toList()
+        assertThat(seen.map { it.hour }).containsExactly(22, 23, 0).inOrder()
+        assertThat(seen.last().toLocalDate()).isEqualTo(LocalDate.of(2026, 12, 21))
     }
 }

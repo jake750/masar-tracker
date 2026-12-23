@@ -1,20 +1,28 @@
 package com.fourat.masar.core.data.repo
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.fourat.masar.core.model.GpsMode
 import com.fourat.masar.core.model.Sport
 import com.fourat.masar.core.model.ThemeMode
 import com.fourat.masar.core.model.UnitSystem
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.retryWhen
 
 data class UserSettings(
     val units: UnitSystem = UnitSystem.METRIC,
@@ -34,6 +42,10 @@ data class UserSettings(
 
 @Singleton
 class SettingsRepository @Inject constructor(private val store: DataStore<Preferences>) {
+    private companion object {
+        const val QUICK_READS = 3L
+    }
+
     private object K {
         val units = stringPreferencesKey("units")
         val theme = stringPreferencesKey("theme")
@@ -49,7 +61,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val announce = booleanPreferencesKey("announce_splits")
     }
 
-    val settings: Flow<UserSettings> = store.data.map { p ->
+    val settings: Flow<UserSettings> = readable().map { p ->
         val d = UserSettings()
         UserSettings(
             units = p[K.units]?.let { runCatching { UnitSystem.valueOf(it) }.getOrNull() } ?: d.units,
@@ -69,16 +81,37 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
 
     suspend fun current(): UserSettings = settings.first()
 
-    suspend fun setUnits(v: UnitSystem) = store.edit { it[K.units] = v.name }
-    suspend fun setTheme(v: ThemeMode) = store.edit { it[K.theme] = v.name }
-    suspend fun setGpsMode(v: GpsMode) = store.edit { it[K.gps] = v.name }
-    suspend fun setAutoPause(v: Boolean) = store.edit { it[K.autoPause] = v }
-    suspend fun setWeeklyGoal(meters: Double) = store.edit { it[K.goal] = meters }
-    suspend fun setOnboardingDone(v: Boolean) = store.edit { it[K.onboarding] = v }
-    suspend fun setDisplayName(v: String) = store.edit { it[K.name] = v.trim().take(24) }
-    suspend fun setHealthConnect(v: Boolean) = store.edit { it[K.hc] = v }
-    suspend fun setWeight(v: Double) = store.edit { it[K.weight] = v }
-    suspend fun setLastSport(v: Sport) = store.edit { it[K.sport] = v.name }
-    suspend fun setSimulateGps(v: Boolean) = store.edit { it[K.simulate] = v }
-    suspend fun setAnnounceSplits(v: Boolean) = store.edit { it[K.announce] = v }
+    /**
+     * A read that fails is tried again. If it keeps failing the app opens with the defaults (no
+     * reason not to open at all), and the real settings replace them as soon as they can be read.
+     */
+    private fun readable(): Flow<Preferences> = flow {
+        var known = false
+        emitAll(
+            store.data.onEach { known = true }.retryWhen { cause, attempt ->
+                if (cause !is IOException) return@retryWhen false
+                if (!known && attempt >= QUICK_READS) { known = true; emit(emptyPreferences()) }
+                delay(if (attempt < QUICK_READS) 100 else 5_000)
+                true
+            },
+        )
+    }
+
+    /** A full disk loses the change, not the app. */
+    private suspend fun edit(change: (MutablePreferences) -> Unit) {
+        try { store.edit { change(it) } } catch (_: IOException) { }
+    }
+
+    suspend fun setUnits(v: UnitSystem) = edit { it[K.units] = v.name }
+    suspend fun setTheme(v: ThemeMode) = edit { it[K.theme] = v.name }
+    suspend fun setGpsMode(v: GpsMode) = edit { it[K.gps] = v.name }
+    suspend fun setAutoPause(v: Boolean) = edit { it[K.autoPause] = v }
+    suspend fun setWeeklyGoal(meters: Double) = edit { it[K.goal] = meters }
+    suspend fun setOnboardingDone(v: Boolean) = edit { it[K.onboarding] = v }
+    suspend fun setDisplayName(v: String) = edit { it[K.name] = v.trim().take(24) }
+    suspend fun setHealthConnect(v: Boolean) = edit { it[K.hc] = v }
+    suspend fun setWeight(v: Double) = edit { it[K.weight] = v }
+    suspend fun setLastSport(v: Sport) = edit { it[K.sport] = v.name }
+    suspend fun setSimulateGps(v: Boolean) = edit { it[K.simulate] = v }
+    suspend fun setAnnounceSplits(v: Boolean) = edit { it[K.announce] = v }
 }

@@ -11,6 +11,7 @@ import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -22,15 +23,20 @@ class GpxExporter @Inject constructor(
     @ApplicationContext private val context: Context,
     private val workouts: WorkoutRepository,
 ) {
-    suspend fun export(workoutId: Long): Uri? = withContext(Dispatchers.IO) {
+    suspend fun export(workoutId: Long): Uri? = write(workoutId)?.let { FileProvider.getUriForFile(context, "${context.packageName}.files", it) }
+
+    internal suspend fun write(workoutId: Long): File? = withContext(Dispatchers.IO) {
         val w = workouts.get(workoutId) ?: return@withContext null
-        val points = workouts.points(workoutId)
+        val points = workouts.points(workoutId).ifEmpty { return@withContext null }
         val dir = File(context.cacheDir, "gpx").apply { mkdirs() }
-        val date = DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmm").format(Instant.ofEpochMilli(w.startTimeMs).atZone(ZoneId.systemDefault()))
-        val safe = w.title.replace(Regex("[^A-Za-z0-9\\u0600-\\u06FF _-]"), "").trim().replace(' ', '_').ifEmpty { "workout" }
-        val file = File(dir, "${date}_$safe.gpx")
-        file.writeText(Gpx.write(w.title, w.sport, w.startTimeMs, points))
-        FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        // Routes are private: a shared copy is not kept around longer than the app receiving it needs.
+        dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > KEEP_MS }?.forEach { it.delete() }
+        val date = DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmm", Locale.ROOT).format(Instant.ofEpochMilli(w.startTimeMs).atZone(ZoneId.systemDefault()))
+        val safe = w.title.replace(Regex("[^\\p{L}\\p{M}\\p{N} _-]"), "").trim().replace(' ', '_').ifEmpty { "workout" }
+        File(dir, "${date}_$safe.gpx").apply {
+            // Written piece by piece: a long ride as one string takes tens of megabytes.
+            bufferedWriter().use { Gpx.writeTo(it, w.title, w.sport, w.startTimeMs, points) }
+        }
     }
 
     fun shareIntent(uri: Uri, title: String): Intent = Intent.createChooser(
@@ -42,4 +48,6 @@ class GpxExporter @Inject constructor(
         },
         title,
     )
+
+    private companion object { const val KEEP_MS = 24 * 3_600_000L }
 }

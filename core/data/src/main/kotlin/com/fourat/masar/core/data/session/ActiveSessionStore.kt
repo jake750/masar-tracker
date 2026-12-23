@@ -1,5 +1,6 @@
 package com.fourat.masar.core.data.session
 
+import androidx.room.withTransaction
 import com.fourat.masar.core.data.db.ActiveSessionEntity
 import com.fourat.masar.core.data.db.MasarDatabase
 import com.fourat.masar.core.data.db.TrackPointEntity
@@ -9,8 +10,10 @@ import com.fourat.masar.core.model.TrackPoint
 import com.fourat.masar.core.tracking.EngineState
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.serialization.json.Json
 
 /**
@@ -48,11 +51,15 @@ class ActiveSessionStore @Inject constructor(private val db: MasarDatabase) {
             }
             emit(acc.toList())
         }
-    }
+    }.flowOn(Dispatchers.Default)
 
     suspend fun activePoints(): List<TrackPoint> = db.points().forWorkout(TrackPointEntity.ACTIVE_WORKOUT).map { it.toModel() }
 
-    suspend fun discard() {
+    /**
+     * Forgets the session in progress, points and checkpoint together. Also called before a new
+     * one starts: points whose checkpoint was lost would otherwise join the next workout.
+     */
+    suspend fun discard() = db.withTransaction {
         db.points().deleteFor(TrackPointEntity.ACTIVE_WORKOUT)
         db.activeSession().clear()
     }

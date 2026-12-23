@@ -1,6 +1,7 @@
 package com.fourat.masar.core.data.challenge
 
 import android.util.Base64
+import androidx.room.withTransaction
 import com.fourat.masar.core.data.db.ChallengeEntity
 import com.fourat.masar.core.data.db.MasarDatabase
 import com.fourat.masar.core.data.repo.Weeks
@@ -16,7 +17,9 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -34,7 +37,7 @@ class ChallengeRepository @Inject constructor(private val db: MasarDatabase) {
     private val dao = db.challenges()
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-    fun observe(): Flow<List<Challenge>> = dao.observeAll().map { l -> l.mapNotNull { decode(it.json) } }
+    fun observe(): Flow<List<Challenge>> = dao.observeAll().map { l -> l.mapNotNull { decode(it.json) } }.flowOn(Dispatchers.Default)
 
     suspend fun get(id: String): Challenge? = dao.get(id)?.let { decode(it.json) }
 
@@ -66,11 +69,12 @@ class ChallengeRepository @Inject constructor(private val db: MasarDatabase) {
         }
     }
 
-    suspend fun updateMine(c: Challenge, value: Double, me: String, nowMs: Long): Challenge {
-        val others = c.members.filterNot { it.isMe }
-        val updated = c.copy(members = others + ChallengeMember(me, value, nowMs, isMe = true))
+    /** Stores my own value on the challenge as it is now, whatever arrived since [c] was read. */
+    suspend fun updateMine(c: Challenge, value: Double, me: String, nowMs: Long): Challenge = db.withTransaction {
+        val latest = get(c.id) ?: c
+        val updated = latest.copy(members = latest.members.filterNot { it.isMe } + ChallengeMember(me, value, nowMs, isMe = true))
         save(updated)
-        return updated
+        updated
     }
 
     // ---- Share links ----
@@ -99,33 +103,48 @@ class ChallengeRepository @Inject constructor(private val db: MasarDatabase) {
         val path = link.removePrefix("masar://")
         val kind = path.substringBefore('/')
         val payload = unpack(path.substringAfter('/', "")) ?: return Imported.Invalid
+        // Two links opened in a row must not overwrite each other: read, merge and save as one step.
         return when (kind) {
             "challenge" -> {
-                val incoming = runCatching { json.decodeFromString(Challenge.serializer(), payload) }.getOrNull()
-                    ?.takeIf { it.members.size <= MAX_MEMBERS && it.id.length <= 64 && it.title.length <= 80 }
-                    ?: return Imported.Invalid
-                val existing = get(incoming.id)
-                val mergedMembers = merge(existing?.members.orEmpty(), incoming.members.filter { it.name != me })
-                val mine = existing?.members?.firstOrNull { it.isMe } ?: ChallengeMember(me, 0.0, nowMs, isMe = true)
-                val c = (existing ?: incoming).copy(members = mergedMembers.filterNot { it.isMe } + mine)
-                save(c)
-                Imported.Joined(c)
+                val incoming = runCatching { json.decodeFromString(Challenge.serializer(), payload) }.getOrNull()?.takeIf(::makesSense) ?: return Imported.Invalid
+                db.withTransaction { join(incoming, me, nowMs) }
             }
             "progress" -> {
-                val card = runCatching { json.decodeFromString(ProgressCard.serializer(), payload) }.getOrNull()
-                    ?.takeIf { it.name.length <= 40 && it.value.isFinite() && it.value >= 0 }
-                    ?: return Imported.Invalid
-                val c = get(card.challengeId) ?: return Imported.UnknownChallenge
-                if (card.name == me) return Imported.Progress(c, card.name)
-                val merged = merge(c.members, listOf(ChallengeMember(card.name, card.value, card.updatedAtMs)))
-                if (merged.size > MAX_MEMBERS) return Imported.Invalid
-                val updated = c.copy(members = merged)
-                save(updated)
-                Imported.Progress(updated, card.name)
+                val card = runCatching { json.decodeFromString(ProgressCard.serializer(), payload) }.getOrNull() ?: return Imported.Invalid
+                val member = ChallengeMember(card.name, card.value, card.updatedAtMs.coerceAtMost(nowMs)).takeIf(::makesSense) ?: return Imported.Invalid
+                db.withTransaction { addProgress(card.challengeId, member, me) }
             }
             else -> Imported.Invalid
         }
     }
+
+    private suspend fun join(incoming: Challenge, me: String, nowMs: Long): Imported {
+        val existing = get(incoming.id)
+        // A friend's clock may run ahead: "newest wins" would then freeze their number for good.
+        val friends = incoming.members.filter { it.name != me && makesSense(it) }.map { it.copy(updatedAtMs = it.updatedAtMs.coerceAtMost(nowMs)) }
+        val merged = merge(existing?.members.orEmpty(), friends).filterNot { it.isMe }
+        if (merged.size >= MAX_MEMBERS) return Imported.Invalid
+        val mine = existing?.members?.firstOrNull { it.isMe } ?: ChallengeMember(me, 0.0, nowMs, isMe = true)
+        val c = (existing ?: incoming).copy(members = merged + mine)
+        save(c)
+        return Imported.Joined(c)
+    }
+
+    private suspend fun addProgress(challengeId: String, member: ChallengeMember, me: String): Imported {
+        val c = get(challengeId) ?: return Imported.UnknownChallenge
+        if (member.name == me) return Imported.Progress(c, member.name)
+        val merged = merge(c.members, listOf(member))
+        if (merged.size > MAX_MEMBERS) return Imported.Invalid
+        val updated = c.copy(members = merged)
+        save(updated)
+        return Imported.Progress(updated, member.name)
+    }
+
+    /** A link is typed by anyone: a goal of zero or a week that ends before it starts cannot be shown. */
+    private fun makesSense(c: Challenge) = c.id.isNotBlank() && c.id.length <= 64 && c.title.length <= 80 && c.target.isFinite() && c.target > 0 &&
+        c.weekEndMs > c.weekStartMs && c.weekEndMs - c.weekStartMs <= MAX_LENGTH_MS && c.members.size <= MAX_MEMBERS
+
+    private fun makesSense(m: ChallengeMember) = m.name.isNotBlank() && m.name.length <= 40 && m.value.isFinite() && m.value >= 0
 
     private fun merge(a: List<ChallengeMember>, b: List<ChallengeMember>): List<ChallengeMember> =
         (a + b).groupBy { it.name }.map { (_, list) -> list.maxBy { it.updatedAtMs }.let { m -> m.copy(isMe = list.any { it.isMe }) } }
@@ -141,6 +160,9 @@ class ChallengeRepository @Inject constructor(private val db: MasarDatabase) {
         /** Largest decompressed payload accepted from a link: a real one is well under 2 KB. */
         const val MAX_PAYLOAD_BYTES = 64 * 1024
         const val MAX_MEMBERS = 50
+
+        /** Challenges last a week; a month leaves room for other lengths later. */
+        private const val MAX_LENGTH_MS = 31L * 86_400_000L
 
         /**
          * Decodes a link payload. Links come from anyone, so the input is capped before and after

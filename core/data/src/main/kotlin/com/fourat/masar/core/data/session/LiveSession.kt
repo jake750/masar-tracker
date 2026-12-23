@@ -19,6 +19,12 @@ class LiveSessionBus @Inject constructor() {
     private val _lastSaved = MutableStateFlow<SavedSession?>(null)
     val lastSaved: StateFlow<SavedSession?> = _lastSaved.asStateFlow()
     fun saved(s: SavedSession?) { _lastSaved.value = s }
+
+    /**
+     * For a recorder screen that opens with nothing running. An activity finished meanwhile from
+     * the watch is already saved; its summary must not open in place of the start screen.
+     */
+    fun forgetSaved() { if (!_state.value.isActive) _lastSaved.value = null }
 }
 
 data class SavedSession(val workoutId: Long, val newRecords: List<com.fourat.masar.core.model.RecordKind>)

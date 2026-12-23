@@ -10,9 +10,26 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.fourat.masar.core.data.repo.SettingsRepository
 import com.fourat.masar.core.data.repo.WorkoutRepository
+import com.fourat.masar.core.model.Workout
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+
+/** Runs [write] for each workout; one that is refused does not hold up the rest. False when any failed. */
+internal suspend fun syncEach(workouts: List<Workout>, write: suspend (Workout) -> Unit): Boolean {
+    var allDone = true
+    for (w in workouts) {
+        try {
+            write(w)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            allDone = false
+        }
+    }
+    return allDone
+}
 
 /**
  * Pushes every workout that is not yet in Health Connect. Runs after each save and retries with
@@ -31,14 +48,14 @@ class HealthConnectSyncWorker @AssistedInject constructor(
         if (!settings.current().healthConnect) return Result.success()
         if (health.availability() != HealthConnectAvailability.AVAILABLE) return Result.success()
         if (!health.hasWriteAccess()) return Result.success()
-        return try {
-            workouts.notInHealthConnect().forEach { w ->
-                val id = health.writeWorkout(w, workouts.points(w.id))
-                if (id != null) workouts.setHealthConnectId(w.id, id)
-            }
-            Result.success()
-        } catch (e: Exception) {
-            if (runAttemptCount < 5) Result.retry() else Result.failure()
+        val allDone = syncEach(workouts.notInHealthConnect()) { w ->
+            val id = health.writeWorkout(w, workouts.points(w.id))
+            if (id != null) workouts.setHealthConnectId(w.id, id)
+        }
+        return when {
+            allDone -> Result.success()
+            runAttemptCount < 5 -> Result.retry()
+            else -> Result.failure()
         }
     }
 

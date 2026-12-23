@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
+import com.fourat.masar.core.model.Sport
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -18,14 +19,14 @@ interface WorkoutDao {
     @Query("SELECT * FROM workouts WHERE id = :id")
     suspend fun get(id: Long): WorkoutEntity?
 
-    @Query("SELECT * FROM workouts WHERE startTimeMs >= :fromMs AND startTimeMs < :toMs ORDER BY startTimeMs")
-    fun observeBetween(fromMs: Long, toMs: Long): Flow<List<WorkoutEntity>>
+    @Query("SELECT TOTAL(distanceMeters) FROM workouts WHERE startTimeMs >= :fromMs AND startTimeMs < :toMs")
+    fun observeDistance(fromMs: Long, toMs: Long): Flow<Double>
 
-    @Query("SELECT * FROM workouts WHERE startTimeMs >= :fromMs AND startTimeMs < :toMs ORDER BY startTimeMs")
-    suspend fun between(fromMs: Long, toMs: Long): List<WorkoutEntity>
+    @Query("SELECT COUNT(*) AS count, TOTAL(distanceMeters) AS meters FROM workouts")
+    fun observeTotals(): Flow<WorkoutTotals>
 
-    @Query("SELECT * FROM workouts ORDER BY startTimeMs DESC")
-    suspend fun all(): List<WorkoutEntity>
+    @Query("SELECT * FROM workouts WHERE sport = :sport ORDER BY startTimeMs")
+    suspend fun ofSport(sport: Sport): List<WorkoutEntity>
 
     @Insert
     suspend fun insert(workout: WorkoutEntity): Long
@@ -66,9 +67,6 @@ interface TrackPointDao {
 
     @Query("DELETE FROM track_points WHERE workoutId = :workoutId")
     suspend fun deleteFor(workoutId: Long)
-
-    @Query("UPDATE track_points SET heartRate = :bpm WHERE workoutId = 0 AND timeMs = (SELECT MAX(timeMs) FROM track_points WHERE workoutId = 0) AND heartRate IS NULL")
-    suspend fun tagLatestActiveHeartRate(bpm: Int)
 }
 
 @Dao
@@ -94,8 +92,11 @@ interface RecordDao {
     @Upsert
     suspend fun upsert(record: PersonalRecordEntity)
 
-    @Query("DELETE FROM personal_records")
-    suspend fun clear()
+    @Query("SELECT * FROM personal_records WHERE workoutId = :workoutId")
+    suspend fun heldBy(workoutId: Long): List<PersonalRecordEntity>
+
+    @Query("DELETE FROM personal_records WHERE workoutId = :workoutId")
+    suspend fun deleteHeldBy(workoutId: Long)
 }
 
 @Dao
@@ -114,3 +115,5 @@ interface ChallengeDao {
 }
 
 data class ActiveTail(val count: Int, val firstMs: Long?)
+
+data class WorkoutTotals(val count: Int, val meters: Double)

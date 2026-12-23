@@ -74,16 +74,24 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
     suspend fun writeWorkout(workout: Workout, points: List<TrackPoint>): String? {
         if (workout.source == WorkoutSource.SIMULATED) return null
         val hc = client ?: return null
+        val response = hc.insertRecords(records(workout, points, grantedPermissions()))
+        return response.recordIdsList.firstOrNull()
+    }
+
+    /** Health Connect refuses a whole workout over one value out of range, so those are left out. */
+    internal fun records(workout: Workout, points: List<TrackPoint>, granted: Set<String>): List<Record> {
         fun meta(kind: String, type: Int = Device.TYPE_PHONE) =
             Metadata.activelyRecorded(Device(type = type), clientId(workout.id, kind), CLIENT_RECORD_VERSION)
-        val granted = grantedPermissions()
         val start = Instant.ofEpochMilli(workout.startTimeMs)
         val end = Instant.ofEpochMilli(workout.endTimeMs.coerceAtLeast(workout.startTimeMs + 1_000))
-        val zone = ZoneId.systemDefault().rules.getOffset(start)
+        val rules = ZoneId.systemDefault().rules
+        val zone = rules.getOffset(start)
+        val endZone = rules.getOffset(end) // a night run can cross a clock change
+        val inside = points.filter { it.timeMs >= start.toEpochMilli() && it.timeMs < end.toEpochMilli() }
         val routeAllowed = HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE in granted
-        val route = if (routeAllowed && points.size >= 2) {
+        val route = if (routeAllowed && inside.size >= 2) {
             ExerciseRoute(
-                points.filter { it.timeMs in workout.startTimeMs..workout.endTimeMs }.map {
+                inside.map {
                     ExerciseRoute.Location(
                         time = Instant.ofEpochMilli(it.timeMs),
                         latitude = it.latitude,
@@ -97,7 +105,7 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
         }
         val records = mutableListOf<Record>(
             ExerciseSessionRecord(
-                startTime = start, startZoneOffset = zone, endTime = end, endZoneOffset = zone,
+                startTime = start, startZoneOffset = zone, endTime = end, endZoneOffset = endZone,
                 exerciseType = when (workout.sport) {
                     Sport.RUN -> ExerciseSessionRecord.EXERCISE_TYPE_RUNNING
                     Sport.RIDE -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING
@@ -109,33 +117,35 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
             ),
         )
         if (HealthPermission.getWritePermission(DistanceRecord::class) in granted && workout.distanceMeters > 0) {
-            records += DistanceRecord(start, zone, end, zone, Length.meters(workout.distanceMeters), meta("distance"))
+            records += DistanceRecord(start, zone, end, endZone, Length.meters(workout.distanceMeters), meta("distance"))
         }
         if (HealthPermission.getWritePermission(ElevationGainedRecord::class) in granted && workout.elevationGain > 0) {
-            records += ElevationGainedRecord(start, zone, end, zone, Length.meters(workout.elevationGain), meta("elevation"))
+            records += ElevationGainedRecord(start, zone, end, endZone, Length.meters(workout.elevationGain), meta("elevation"))
         }
         if (HealthPermission.getWritePermission(ActiveCaloriesBurnedRecord::class) in granted && workout.calories > 0) {
-            records += ActiveCaloriesBurnedRecord(start, zone, end, zone, Energy.kilocalories(workout.calories.toDouble()), meta("calories"))
+            records += ActiveCaloriesBurnedRecord(start, zone, end, endZone, Energy.kilocalories(workout.calories.toDouble()), meta("calories"))
         }
-        val hr = points.mapNotNull { p -> p.heartRate?.let { HeartRateRecord.Sample(Instant.ofEpochMilli(p.timeMs), it.toLong()) } }
-            .filter { it.time >= start && it.time <= end }
+        val hr = inside.mapNotNull { p -> p.heartRate?.takeIf { it in 1..300 }?.let { HeartRateRecord.Sample(Instant.ofEpochMilli(p.timeMs), it.toLong()) } }
         if (HealthPermission.getWritePermission(HeartRateRecord::class) in granted && hr.isNotEmpty()) {
             // Phones have no heart-rate sensor: a phone workout's heart rate came from the watch.
-            records += HeartRateRecord(start, zone, end, zone, hr, meta("heart_rate", Device.TYPE_WATCH))
+            records += HeartRateRecord(start, zone, end, endZone, hr, meta("heart_rate", Device.TYPE_WATCH))
         }
-        val response = hc.insertRecords(records)
-        return response.recordIdsList.firstOrNull()
+        return records
     }
 
     /** Heart rate written by any app for a time range (e.g. a chest strap app or another watch). */
     suspend fun readHeartRate(fromMs: Long, toMs: Long): List<HeartRateSample> {
         val hc = client ?: return emptyList()
         if (HealthPermission.getReadPermission(HeartRateRecord::class) !in grantedPermissions()) return emptyList()
-        val response = hc.readRecords(
-            ReadRecordsRequest(HeartRateRecord::class, TimeRangeFilter.between(Instant.ofEpochMilli(fromMs), Instant.ofEpochMilli(toMs))),
-        )
-        return response.records.flatMap { r -> r.samples.map { HeartRateSample(it.time.toEpochMilli(), it.beatsPerMinute.toInt()) } }
-            .sortedBy { it.timeMs }
+        val range = TimeRangeFilter.between(Instant.ofEpochMilli(fromMs), Instant.ofEpochMilli(toMs))
+        val samples = mutableListOf<HeartRateSample>()
+        var page: String? = null
+        do { // some watches write one record per minute: a long ride spans several pages
+            val response = hc.readRecords(ReadRecordsRequest(HeartRateRecord::class, range, pageToken = page))
+            response.records.forEach { r -> r.samples.mapTo(samples) { HeartRateSample(it.time.toEpochMilli(), it.beatsPerMinute.toInt()) } }
+            page = response.pageToken
+        } while (!page.isNullOrEmpty())
+        return samples.sortedBy { it.timeMs }
     }
 
     /** Removes everything Masar wrote for a workout (used when it is deleted in the app). */
