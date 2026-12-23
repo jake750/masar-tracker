@@ -7,7 +7,16 @@
     <string name="invite">دعوة</string>
     <string name="send_progress">أرسل تقدّمي</string>
     <string name="delete">حذف</string>
-    <string name="days_left">بقي %1$s أيام</string>
+    <string name="delete_title">حذف «%1$s»؟</string>
+    <string name="delete_body">تبقى نسخة أصدقائك لديهم، وتبقى أنشطتك كما هي.</string>
+    <plurals name="days_left">
+        <item quantity="zero">بقي %1$s يوم</item>
+        <item quantity="one">بقي يوم واحد</item>
+        <item quantity="two">بقي يومان</item>
+        <item quantity="few">بقيت %1$s أيام</item>
+        <item quantity="many">بقي %1$s يومًا</item>
+        <item quantity="other">بقي %1$s يوم</item>
+    </plurals>
     <string name="last_day">اليوم الأخير</string>
     <string name="ended">انتهى</string>
     <string name="you">أنت</string>
@@ -16,7 +25,6 @@
     <string name="ch_empty_body">ابدأ تحديًا أسبوعيًا، أرسل الرابط لصديق، وانظر من يصل أولًا.</string>
     <string name="create">إنشاء</string>
     <string name="cancel">إلغاء</string>
-    <string name="title_hint">سمِّه</string>
     <string name="default_title">تحدّي الأسبوع</string>
     <string name="ch_measure">المقياس</string>
     <string name="ch_metric_distance">المسافة</string>
@@ -34,5 +42,12 @@
     <string name="invalid_link">هذا لا يبدو رابطًا من «مسار».</string>
     <string name="invite_message">انضم إلى تحدّيّ على «مسار» «%1$s»: %2$s</string>
     <string name="progress_message">تقدّمي في «%1$s»: %2$s</string>
-    <string name="count_unit">نشاط</string>
+    <plurals name="activities_count">
+        <item quantity="zero">%1$s نشاط</item>
+        <item quantity="one">نشاط واحد</item>
+        <item quantity="two">نشاطان</item>
+        <item quantity="few">%1$s أنشطة</item>
+        <item quantity="many">%1$s نشاطًا</item>
+        <item quantity="other">%1$s نشاط</item>
+    </plurals>
 </resources>

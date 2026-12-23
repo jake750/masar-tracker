@@ -7,7 +7,12 @@
     <string name="invite">Invite</string>
     <string name="send_progress">Send my progress</string>
     <string name="delete">Delete</string>
-    <string name="days_left">%1$s days left</string>
+    <string name="delete_title">Delete “%1$s”?</string>
+    <string name="delete_body">Your friends keep their copy. Your activities stay.</string>
+    <plurals name="days_left">
+        <item quantity="one">%1$s day left</item>
+        <item quantity="other">%1$s days left</item>
+    </plurals>
     <string name="last_day">Last day</string>
     <string name="ended">Ended</string>
     <string name="you">You</string>
@@ -16,7 +21,6 @@
     <string name="ch_empty_body">Start a weekly challenge, send the link to a friend, and see who gets there first.</string>
     <string name="create">Create</string>
     <string name="cancel">Cancel</string>
-    <string name="title_hint">Name it</string>
     <string name="default_title">Weekly challenge</string>
     <string name="ch_measure">Measure</string>
     <string name="ch_metric_distance">Distance</string>
@@ -34,5 +38,8 @@
     <string name="invalid_link">That doesn\'t look like a Masar link.</string>
     <string name="invite_message">Join my Masar challenge “%1$s”: %2$s</string>
     <string name="progress_message">My progress in “%1$s”: %2$s</string>
-    <string name="count_unit">act.</string>
+    <plurals name="activities_count">
+        <item quantity="one">%1$s activity</item>
+        <item quantity="other">%1$s activities</item>
+    </plurals>
 </resources>
