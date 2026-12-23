@@ -22,6 +22,8 @@
     <string name="save">Save</string>
     <string name="rename_title">Name this activity</string>
     <string name="splits">Splits</string>
+    <string name="splits_every">per %1$s</string>
+    <string name="export_failed">Couldn’t create the GPX file. Try again.</string>
     <string name="elevation_profile">Elevation</string>
     <string name="pace_chart">Pace</string>
     <string name="speed_chart">Speed</string>
@@ -30,14 +32,21 @@
     <string name="avg_hr">Avg heart rate</string>
     <string name="cadence">Cadence</string>
     <string name="spm">spm</string>
-    <string name="new_record">New personal best</string>
-    <string name="records_count">%1$s new personal bests</string>
+    <plurals name="records_new">
+        <item quantity="one">New personal best</item>
+        <item quantity="other">%1$s new personal bests</item>
+    </plurals>
+    <plurals name="records_held">
+        <item quantity="one">Personal best</item>
+        <item quantity="other">%1$s personal bests</item>
+    </plurals>
     <string name="hc_synced">Saved to Health Connect</string>
     <string name="hc_hr_borrowed">Heart rate from Health Connect</string>
     <string name="simulated_badge">Simulated</string>
     <string name="watch_badge">Recorded on watch</string>
     <string name="chart_elevation_desc">Elevation profile from %1$s to %2$s %3$s</string>
     <string name="chart_pace_desc">Pace over distance, fastest %1$s</string>
+    <string name="chart_speed_desc">Speed over distance, fastest %1$s</string>
     <string name="chart_hr_desc">Heart rate between %1$s and %2$s bpm</string>
     <string name="fastest">Fastest</string>
     <string name="no_route">No GPS route for this activity</string>
