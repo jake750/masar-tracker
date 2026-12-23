@@ -17,9 +17,9 @@ Built autonomously; each choice below was made without a check-in, so the reason
 - **Jump rejection:** a fix is dropped when its innovation fails a χ² test (2 dof, 99.9 %, 13.82) *and* the implied speed is above the sport's maximum. After four consecutive rejections the filter re-seeds (the first fix after a tunnel is usually right and the old state wrong).
 - **Zero-velocity update** when the GNSS Doppler speed is under 0.3 m/s: stops the drift "spider web" at traffic lights.
 - **Doppler-along-heading velocity updates were tried and removed**: they added ~3 % distance on corners.
-- **Accuracy-aware minimum step** `max(sport.minStep, accuracy × 0.75)` before distance accumulates. GPS zig-zag adds about σ²/(2·step) per step, so the step grows when accuracy is poor.
+- **Accuracy-aware minimum step** `max(sport.minStep, accuracy × 0.75)` (× 2 when the fix has no Doppler speed) before distance accumulates. GPS zig-zag adds about σ²/(2·step) per step, so the step grows when accuracy is poor.
 - **Auto-pause** uses Doppler speed with hysteresis (pause below the sport's threshold after a delay, resume above a higher one) and stops moving time retroactively from when the slowdown began.
-- **Elevation** is smoothed (EMA) with a 3 m hysteresis before it counts as gain; raw GPS altitude otherwise doubles the climb.
+- **Elevation** is smoothed (EMA) with a hysteresis before it counts as gain; raw GPS altitude otherwise doubles the climb. Smoothing time and threshold (3 m or more) follow the vertical accuracy the receiver reports.
 - Tests: unit tests on the route simulator's noisy loop (distance within a few percent of truth, stationary jitter removed, multipath jumps rejected, auto-pause triggers, splits interpolated, process-death restore).
 
 ## Reliability
@@ -46,7 +46,7 @@ Built autonomously; each choice below was made without a check-in, so the reason
 - **Palette:** ink `#0E1113` / paper `#F6F5F0` with a single "volt" accent `#D4FF3A`. Chart colours per metric (distance, pace, elevation, heart) were checked with the dataviz validator for both themes; labels are always present so colour is never the only cue.
 - **Type:** IBM Plex Sans Arabic for UI (one family for Latin and Arabic) and Barlow Condensed for numbers (tabular, narrow, readable at a glance). Both OFL.
 - **Western digits in Arabic too**: running numbers (pace 5:12, 10.42 km) are read at a glance and Western digits are what Tunisian and most Gulf users see on every sports watch.
-- **Motion tokens** (springs: bounce 0.55/400, soft 0.82/300; exit 200 ms anticipate; press scale .94; 50 ms stagger, max 8) live in one file. Reduced motion follows the system animator scale.
+- **Motion tokens** (springs: bounce 0.55/400, soft 0.82/300; exit 200 ms anticipate; new screens appear in 220 ms; press scale .94; 50 ms stagger, max 8) live in one file. Reduced motion follows the system animator scale, also when it changes while the app is open.
 - **Icon:** one continuous route that runs out from a start dot, makes a lap and carries on. An earlier closed-loop version read as a "9" and was dropped. Volt on ink; monochrome themed icon included.
 
 ## Wear OS
@@ -56,7 +56,7 @@ Built autonomously; each choice below was made without a check-in, so the reason
 
 ## Release
 - CI on GitHub Actions: unit tests, then signed release APKs for phone and Wear. The keystore lives only in repository secrets (base64), never in the repo. Without secrets CI falls back to debug signing so forks still build.
-- Private repository; nothing published to any store.
+- Public repository; nothing published to any store.
 
 ## Found on the emulator (2026-12-17)
 - **Time never runs backwards in the engine.** A restored session starts with an empty Kalman filter, so the filter's own out-of-order check had nothing to compare with. A sped-up simulation restarted its clock behind the checkpoint and rewound moving time (a "fastest 1 km in 0:00" record appeared). The engine now refuses any fix not newer than its last committed point, and the simulator resumes from the checkpoint time. Real GPS can deliver late batched fixes too, so the guard stays for both.
@@ -70,9 +70,9 @@ An outside review drove the compiled engine with field scenarios (multipath burs
 **Tracking**
 - **A re-seed is counted once, and only as far as you could have gone.** After four rejected fixes the filter re-seeds; the jump now adds the shorter of the straight line and current speed × gap. A 600 m route with a multipath burst measured 1067 m; it now stays within 30 m.
 - **An outage is a gap, not a long run.** Restoring closes the moving stretch at the checkpoint. The first fix after it is bridged only if it comes within 60 s and the implied speed is plausible; otherwise a new segment starts and the gap adds no distance and no moving time (a 3-hour outage used to add 3.3 km and 3 h 10 min).
-- **Best efforts count moving time only.** A gap over 30 s counts only if the distance covered across it shows movement (≥ 0.5 m/s); a café stop or an auto-pause no longer makes a "fastest 5 km".
+- **Best efforts count moving time only.** A gap over 12 s counts only if the distance covered across it shows movement (≥ 0.5 m/s); a café stop or an auto-pause no longer makes a "fastest 5 km".
 - **Sensors expire.** Heart rate and cadence older than 10 s read as absent, and heart rate is averaged only while recording, not while paused.
-- **Standing still with Doppler speed stays under 10 m in 10 min** with auto-pause off (it was 49 m): stationary fixes no longer commit on the time rule. Known limit, logged rather than hidden: fixes with no Doppler speed at all (rare on phones, common in emulators) still drift, about 290 m in the same 10-minute probe.
+- **Standing still with Doppler speed stays under 10 m in 10 min** with auto-pause off (it was 49 m): stationary fixes no longer commit on the time rule. Known limit, logged rather than hidden: fixes with no Doppler speed at all (rare on phones, common in emulators) still drift, on average 18 m and at worst 77 m over 20 simulated 10-minute stops (it was 316 m on average).
 
 **Recorder lifecycle**
 - **Finish is idempotent.** A finishing flag is set synchronously, the tick loop and GPS are cancelled before saving, and a FINISHED state is never checkpointed, so the save transaction can't be undone by a late tick (the old race left a stuck notification and blocked the next start). A second Finish from watch and phone is ignored.
@@ -106,3 +106,31 @@ An outside review drove the compiled engine with field scenarios (multipath burs
 **Build and CI**
 - Release APKs are split per CPU (arm64 18 MB, armeabi-v7a 14 MB, x86_64 18 MB, against 54 MB universal: MapLibre's native libraries are most of it) plus the universal APK; CI also builds the AAB (27 MB). All are signed with the release key (`CN=Masar`) from repository secrets.
 - CI runs ktlint (the standalone CLI; rules in `.editorconfig`) and Android lint with a baseline for issues that predate it; new lint errors fail the build. The ktlint Gradle plugin was tried first and dropped: it pulls code generation for every variant into its task graph, which took over 40 minutes on the development laptop.
+
+## Second full review (2026-12-23)
+
+**Tracking**
+- **On foot, Doppler speed limits the zig-zag.** GPS noise makes every step a little longer than it was, and on a walk that adds up. A step may now be at most 3 % longer than speed × time says, and is never cut below 88 % of itself, because some receivers report too low a speed at walking pace. Rides are left alone: their steps are long against the noise. In simulation (40 noisy sessions each, mean absolute error / worst): run at 1 s 2.4 / 4.0 % → 0.3 / 0.6 %; walk at 1 s 5.9 / 7.5 % → 0.1 / 0.4 %; walk at 3 s 10.7 / 12.5 % → 0.9 / 2.5 %; ride unchanged at 1.0 / 1.8 %. The simulated Doppler speed has no systematic error, so real walks will do worse than this; it has not been measured in the field.
+- **Resuming counts from the moment of setting off,** not from the fix that confirmed it (seconds later when sampling is slow), but never from before the first fix after an outage.
+- **The displayed speed is smoothed over time, not over fixes,** so it reacts as fast at 3 s sampling as at 1 s, and it is unknown after 20 s without a fix.
+- **Held-back fixes are fetched** before a pause, before finishing and before the sampling changes: with the screen off the chip can hold up to 15 s of them.
+
+**Data**
+- **A friend's clock may be wrong.** "Newest wins" let a time in the future block every later update, so imported times are capped at now, and each import is one transaction.
+- **Settings that cannot be read are retried;** the app opens with the defaults meanwhile and moves to the real ones when they arrive. A damaged file starts over.
+- **Deleting a workout recomputes only the records it held.**
+- **The first day of the week belongs to the region, not the language.** Choosing Arabic inside the app leaves a locale without a country, so the region comes from the phone.
+- **Simulated workouts still count** towards records, goals and challenges: the demo exists to show those screens.
+
+**Map**
+- **When the online style cannot load, the route is drawn on a plain background** instead of not at all.
+
+**Watch**
+- **The watch received no live numbers during a run.** "Last asked" started at `Long.MIN_VALUE`, so "now minus last asked" overflowed and the watch was never looked for. The time is now null until the first question; a cancelled question is asked again.
+- **Heart rate stops by itself** after 30 minutes without a word from the phone.
+
+**Build and CI**
+- **The build job can only read the repository;** a separate job, which runs no project code, publishes the release and tags the commit that was built. Downloads (Gradle, ktlint) are checked against a SHA-256.
+- **Only English and Arabic resources are packaged,** and the bundle keeps both on every phone, or the language switch would have nothing to switch to.
+- **Baseline profile written by hand** (all of Masar's own code). Its effect on start-up has not been measured: that needs a device.
+- **MapLibre's keep rules were left alone.** They hold back shrinking, but a mistake there shows only on a device.
