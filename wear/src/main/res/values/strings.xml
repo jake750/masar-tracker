@@ -12,6 +12,11 @@
     <string name="walk">Walk</string>
     <string name="km">km</string>
     <string name="mi">mi</string>
+    <string name="per_km">/km</string>
+    <string name="per_mi">/mi</string>
+    <string name="kmh">km/h</string>
+    <string name="mph">mph</string>
+    <string name="heart_rate">Heart rate</string>
     <string name="no_phone">Phone not reachable</string>
     <string name="records_on_phone">GPS from your phone</string>
     <string name="starting_on_phone">Starting on phone…</string>

@@ -52,6 +52,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
+    androidResources { localeFilters += listOf("en", "ar") }
     lint {
         abortOnError = true
         warningsAsErrors = false

@@ -2,39 +2,6 @@
 <issues format="6" by="lint 8.13.2" type="baseline" client="gradle" dependencies="false" name="AGP (8.13.2)" variant="all" version="8.13.2">
 
     <issue
-        id="InlinedApi"
-        message="Field requires API level 34 (current min is 30): `android.content.pm.ServiceInfo#FOREGROUND_SERVICE_TYPE_HEALTH`"
-        errorLine1="                if (Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH else 0,"
-        errorLine2="                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/com/fourat/masar/wear/HeartRateService.kt"
-            line="102"
-            column="50"/>
-    </issue>
-
-    <issue
-        id="ModifierFactoryExtensionFunction"
-        message="Modifier factory functions should be extensions on Modifier"
-        errorLine1="@Suppress(&quot;unused&quot;) private fun unusedFill() = Modifier.fillMaxWidth()"
-        errorLine2="                                ~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/com/fourat/masar/wear/MainActivity.kt"
-            line="219"
-            column="33"/>
-    </issue>
-
-    <issue
-        id="ObsoleteSdkInt"
-        message="Unnecessary; `SDK_INT` is always >= 30"
-        errorLine1="                if (Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH else 0,"
-        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/com/fourat/masar/wear/HeartRateService.kt"
-            line="102"
-            column="21"/>
-    </issue>
-
-    <issue
         id="ObsoleteSdkInt"
         message="This folder configuration (`v26`) is unnecessary; `minSdkVersion` is 30. Merge all the resources in this folder into `mipmap-anydpi`.">
         <location

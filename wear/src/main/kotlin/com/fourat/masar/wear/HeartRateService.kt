@@ -18,6 +18,7 @@ import androidx.health.services.client.MeasureCallback
 import androidx.health.services.client.data.Availability
 import androidx.health.services.client.data.DataPointContainer
 import androidx.health.services.client.data.DataType
+import androidx.health.services.client.data.DataTypeAvailability
 import androidx.health.services.client.data.DeltaDataType
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
@@ -39,16 +40,23 @@ import kotlinx.coroutines.launch
  * and in the recents tile, and keeps measuring with the screen off.
  */
 class HeartRateService : LifecycleService() {
-    private val pending = mutableListOf<HeartRateSample>()
+    private val pending = HeartRateQueue()
 
     private val callback = object : MeasureCallback {
-        override fun onAvailabilityChanged(dataType: DeltaDataType<*, *>, availability: Availability) = Unit
+        // Taken off the wrist: the last reading must not stay on screen as if it were current.
+        override fun onAvailabilityChanged(dataType: DeltaDataType<*, *>, availability: Availability) {
+            if (availability == DataTypeAvailability.UNAVAILABLE_DEVICE_OFF_BODY || availability == DataTypeAvailability.UNAVAILABLE) _bpm.value = null
+        }
+
         override fun onDataReceived(data: DataPointContainer) {
             val now = System.currentTimeMillis()
             data.getData(DataType.HEART_RATE_BPM).forEach { p ->
                 val bpm = p.value.toInt()
-                if (bpm in 30..230) synchronized(pending) { pending += HeartRateSample(now, bpm) }
-                _bpm.value = bpm
+                // The sensor reports 0 while it is still searching for a pulse.
+                if (bpm in 30..230) {
+                    pending.add(HeartRateSample(now, bpm))
+                    _bpm.value = bpm
+                }
             }
         }
     }
@@ -71,8 +79,10 @@ class HeartRateService : LifecycleService() {
             lifecycleScope.launch {
                 while (isActive) {
                     delay(5_000)
-                    val batch = synchronized(pending) { pending.toList().also { pending.clear() } }
-                    if (batch.isNotEmpty()) link.sendHeartRate(HeartRateBatch(batch))
+                    val batch = pending.take()
+                    if (batch.isNotEmpty() && !link.sendHeartRate(HeartRateBatch(batch))) pending.giveBack(batch)
+                    // A phone that died never says "finished". Don't measure until the battery is empty.
+                    if (link.silentForMs() > GIVE_UP_MS) stopSelf()
                 }
             }
         }
@@ -99,7 +109,8 @@ class HeartRateService : LifecycleService() {
         return try {
             ServiceCompat.startForeground(
                 this, NOTIFICATION_ID, builder.build(),
-                if (Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH else 0,
+                // The type exists since Android 14. Older watches refuse a type they don't know.
+                if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH else 0,
             )
             true
         } catch (e: Exception) {
@@ -121,6 +132,7 @@ class HeartRateService : LifecycleService() {
         private const val CHANNEL = "workout"
         private const val NOTIFICATION_ID = 11
         private const val ACTION_STOP = "stop"
+        private const val GIVE_UP_MS = 30 * 60_000L
 
         @Volatile private var running = false
         private val _bpm = MutableStateFlow<Int?>(null)
@@ -130,6 +142,10 @@ class HeartRateService : LifecycleService() {
             get() = if (Build.VERSION.SDK_INT >= 36) "android.permission.health.READ_HEART_RATE" else Manifest.permission.BODY_SENSORS
 
         fun hasSensorPermission(context: Context) = ContextCompat.checkSelfPermission(context, sensorPermission) == PackageManager.PERMISSION_GRANTED
+
+        /** What to ask for before the first workout: the sensor, and the notification the ongoing workout lives in. */
+        fun missingPermissions(context: Context): Array<String> = listOfNotNull(sensorPermission, if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null)
+            .filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }.toTypedArray()
 
         fun start(context: Context) {
             if (running || !hasSensorPermission(context)) return

@@ -2,6 +2,7 @@ package com.fourat.masar.wear
 
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import com.fourat.masar.core.model.HeartRateBatch
 import com.fourat.masar.core.model.LiveSession
 import com.fourat.masar.core.model.WearCommand
@@ -9,6 +10,7 @@ import com.fourat.masar.core.model.WearProtocol
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataEvent
+import com.google.android.gms.wearable.DataMap
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.Wearable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,10 +42,16 @@ class PhoneLink(context: Context) {
             .forEach { read(DataMapItem.fromDataItem(it.dataItem).dataMap) }
     }
 
-    /** Applies a live DataItem (from the listener, a refresh, or [WatchListenerService]). */
-    fun update(map: com.google.android.gms.wearable.DataMap) = read(map)
+    @Volatile private var heardAt = SystemClock.elapsedRealtime()
 
-    private fun read(map: com.google.android.gms.wearable.DataMap) {
+    /** How long ago the phone last said anything about its session. */
+    fun silentForMs(): Long = SystemClock.elapsedRealtime() - heardAt
+
+    /** Applies a live DataItem (from the listener, a refresh, or [WatchListenerService]). */
+    fun update(map: DataMap) = read(map)
+
+    private fun read(map: DataMap) {
+        heardAt = SystemClock.elapsedRealtime()
         map.getString(WearProtocol.KEY_PAYLOAD)?.let { p -> runCatching { json.decodeFromString(LiveSession.serializer(), p) }.onSuccess { _live.value = it } }
         _imperial.value = map.getString("units") == "IMPERIAL"
     }

@@ -1,6 +1,7 @@
 package com.fourat.masar.wear
 
 import java.util.Locale
+import kotlin.math.roundToLong
 
 internal object WearFormat {
     private const val MILE = 1609.344
@@ -13,11 +14,12 @@ internal object WearFormat {
         return if (h > 0) String.format(Locale.ROOT, "%d:%02d:%02d", h, m, sec) else String.format(Locale.ROOT, "%d:%02d", m, sec)
     }
 
-    /** Pace per km/mi for foot sports, speed for rides. */
+    /** Pace per km/mi for foot sports, speed for rides. Rounded like the phone, so both show the same. */
     fun pace(speed: Double, imperial: Boolean, showsPace: Boolean): String {
         if (!showsPace) return String.format(Locale.ROOT, "%.1f", speed * if (imperial) 2.236936 else 3.6)
-        if (speed < 0.5) return "--:--"
-        val secs = ((if (imperial) MILE else 1000.0) / speed).toLong()
+        val perUnit = (if (imperial) MILE else 1000.0) / speed
+        if (speed < 0.3 || perUnit >= 3_600) return "–:––"
+        val secs = perUnit.roundToLong()
         return String.format(Locale.ROOT, "%d:%02d", secs / 60, secs % 60)
     }
 }
