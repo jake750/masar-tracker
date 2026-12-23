@@ -56,8 +56,11 @@ class WearPublisher @Inject constructor(
     @AppScope private val scope: CoroutineScope,
 ) {
     private var job: Job? = null
-    private var reachableCheckedAt = Long.MIN_VALUE
-    private var reachable = false
+    private val watch = Remembered(REACHABLE_TTL_MS) {
+        Wearable.getCapabilityClient(context)
+            .getCapability(WearProtocol.CAPABILITY_WATCH, CapabilityClient.FILTER_REACHABLE).await()
+            .nodes.isNotEmpty()
+    }
 
     fun start() {
         if (job != null) return
@@ -76,26 +79,13 @@ class WearPublisher @Inject constructor(
                         // what is left of it, so the latest numbers go out every interval.
                         val wait = PUBLISH_INTERVAL_MS - (SystemClock.elapsedRealtime() - lastAt)
                         if (wait > 0) delay(wait)
-                        if (!watchReachable()) return@collectLatest
+                        if (!watch.get(SystemClock.elapsedRealtime())) return@collectLatest
                     }
-                    publish(s, u, urgent = statusChanged || reachable)
+                    publish(s, u, urgent = statusChanged || watch.last)
                     lastStatus = s.status
                     lastAt = SystemClock.elapsedRealtime()
                 }
         }
-    }
-
-    private suspend fun watchReachable(): Boolean {
-        val now = SystemClock.elapsedRealtime()
-        if (now - reachableCheckedAt > REACHABLE_TTL_MS) {
-            reachable = runCatching {
-                Wearable.getCapabilityClient(context)
-                    .getCapability(WearProtocol.CAPABILITY_WATCH, CapabilityClient.FILTER_REACHABLE).await()
-                    .nodes.isNotEmpty()
-            }.getOrDefault(false)
-            reachableCheckedAt = now
-        }
-        return reachable
     }
 
     private suspend fun publish(session: LiveSession, units: UnitSystem, urgent: Boolean) {

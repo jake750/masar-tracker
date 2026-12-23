@@ -1,14 +1,13 @@
 package com.fourat.masar.app
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -47,10 +46,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
-        )
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val settings = settingsRepo.settings.map<UserSettings, UserSettings?> { it }.stateIn(lifecycleScope, SharingStarted.Eagerly, null)
         splash.setKeepOnScreenCondition { settings.value == null }
@@ -65,6 +61,7 @@ class MainActivity : AppCompatActivity() {
         setContent {
             val s by settings.collectAsStateWithLifecycle()
             val current = s ?: return@setContent
+            BarsFollowTheme(current.theme)
             MasarTheme(themeMode = current.theme, units = current.units) {
                 MasarNavHost(
                     onboardingDone = current.onboardingDone,
@@ -93,7 +90,7 @@ class MainActivity : AppCompatActivity() {
         val sport = data.getQueryParameter("sport")?.let { runCatching { com.fourat.masar.core.model.Sport.valueOf(it) }.getOrNull() }
             ?: com.fourat.masar.core.model.Sport.RUN
         controller.start(sport, simulate = true, simulationSpeed = speed.coerceIn(1.0, 20.0))
-        intent.data = Uri.parse("masar://record")
+        intent.data = "masar://record".toUri()
     }
 
     private fun parse(intent: Intent?): LaunchAction? {

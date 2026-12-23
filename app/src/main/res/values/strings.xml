@@ -6,6 +6,7 @@
     <string name="tab_progress">Progress</string>
     <string name="tab_challenges">Challenges</string>
     <string name="record">Record</string>
+    <string name="record_open">Activity in progress, open recorder</string>
     <string name="channel_watch">Watch</string>
     <string name="watch_start_title">Start from your watch?</string>
     <string name="watch_start_body">Tap to start recording on your phone.</string>
@@ -18,6 +19,9 @@
     <string name="w_resume">Resume</string>
     <string name="w_recording">Recording</string>
     <string name="w_paused">Paused</string>
+    <string name="w_auto_paused">Auto-paused</string>
+    <string name="w_acquiring">Waiting for GPS…</string>
+    <string name="w_preview_distance">12.40 km</string>
     <string name="w_km">km</string>
     <string name="w_mi">mi</string>
     <string name="privacy_title">Your data</string>

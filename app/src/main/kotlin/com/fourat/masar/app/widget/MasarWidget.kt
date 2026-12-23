@@ -105,10 +105,7 @@ class MasarWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val ep = EntryPointAccessors.fromApplication(context, WidgetEntryPoint::class.java)
         val initialSettings = ep.settings().current()
-        val weekMetersFlow = ep.workouts().observeWorkouts().map { list ->
-            val week = Weeks.weekRangeMs(System.currentTimeMillis())
-            list.filter { it.startTimeMs in week }.sumOf { it.distanceMeters }
-        }
+        val weekMetersFlow = ep.workouts().observeDistance(Weeks.weekRangeMs(System.currentTimeMillis()))
         val initialWeek = weekMetersFlow.first()
         provideContent {
             // Collected inside the composition: the card follows the session and the week's
@@ -138,7 +135,7 @@ private fun GoalContent(meters: Double, goal: Double, units: UnitSystem) {
                 Text(context.getString(R.string.w_this_week), style = TextStyle(color = ColorProvider(Muted, Muted), fontSize = 12.sp))
                 Text(
                     "${Formatters.distance(meters, units)} $unit",
-                    style = TextStyle(color = ColorProvider(Color.White, Color.White), fontSize = 26.sp, fontWeight = FontWeight.Bold),
+                    style = TextStyle(color = ColorProvider(Color.White, Color.White), fontSize = 26.sp, fontWeight = FontWeight.Bold), maxLines = 1,
                 )
             }
             Box(
@@ -156,7 +153,7 @@ private fun GoalContent(meters: Double, goal: Double, units: UnitSystem) {
             )
             Spacer(GlanceModifier.height(6.dp))
             Text(
-                context.getString(R.string.w_goal, Formatters.distance(goal, units), unit),
+                context.getString(R.string.w_goal, Formatters.distance(goal, units).removeSuffix(".00"), unit),
                 style = TextStyle(color = ColorProvider(Muted, Muted), fontSize = 12.sp),
             )
         }
@@ -175,12 +172,19 @@ private fun LiveContent(live: LiveSession, units: UnitSystem) {
     ) {
         Column(GlanceModifier.defaultWeight()) {
             Text(
-                context.getString(if (paused) R.string.w_paused else R.string.w_recording),
+                context.getString(
+                    when (live.status) {
+                        SessionStatus.PAUSED -> R.string.w_paused
+                        SessionStatus.AUTO_PAUSED -> R.string.w_auto_paused
+                        SessionStatus.ACQUIRING -> R.string.w_acquiring
+                        else -> R.string.w_recording
+                    },
+                ),
                 style = TextStyle(color = ColorProvider(Ink, Ink), fontSize = 12.sp),
             )
             Text(
                 "${Formatters.distance(live.distanceMeters, units)} $unit · ${Formatters.duration(live.movingTimeMs)}",
-                style = TextStyle(color = ColorProvider(Ink, Ink), fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                style = TextStyle(color = ColorProvider(Ink, Ink), fontSize = 22.sp, fontWeight = FontWeight.Bold), maxLines = 1,
             )
         }
         Spacer(GlanceModifier.width(8.dp))
@@ -266,7 +270,7 @@ class WidgetUpdater @Inject constructor(
         job = scope.launch {
             combine(
                 bus.state.map { Triple(it.isActive, it.status, (it.distanceMeters / 100).toInt() to it.movingTimeMs / 15_000) },
-                workouts.observeWorkouts().map { it.size },
+                workouts.observeTotals(),
                 settings.settings.map { it.units to it.weeklyGoalMeters },
             ) { a, b, c -> Triple(a, b, c) }
                 .distinctUntilChanged()

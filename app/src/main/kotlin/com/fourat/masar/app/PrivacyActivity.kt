@@ -1,9 +1,9 @@
 package com.fourat.masar.app
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,24 +21,37 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fourat.masar.core.data.repo.SettingsRepository
 import com.fourat.masar.core.designsystem.component.CircleIconButton
 import com.fourat.masar.core.designsystem.theme.MasarTheme
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 /**
  * What Masar does with location and health data. Health Connect opens this screen when the user
  * asks why Masar wants access (the "privacy policy" link in its permission sheet).
  */
-class PrivacyActivity : ComponentActivity() {
+@AndroidEntryPoint
+class PrivacyActivity : AppCompatActivity() { // AppCompat, for the language chosen in the app on Android 12 and lower
+    @Inject lateinit var settings: SettingsRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { MasarTheme { PrivacyScreen(onBack = ::finish) } }
+        setContent {
+            val s by settings.settings.collectAsStateWithLifecycle(null)
+            val current = s ?: return@setContent
+            BarsFollowTheme(current.theme)
+            MasarTheme(themeMode = current.theme, units = current.units) { PrivacyScreen(onBack = ::finish) }
+        }
     }
 }
 

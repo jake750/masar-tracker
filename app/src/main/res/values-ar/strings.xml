@@ -6,6 +6,7 @@
     <string name="tab_progress">التقدّم</string>
     <string name="tab_challenges">التحديات</string>
     <string name="record">تسجيل</string>
+    <string name="record_open">نشاط قيد التسجيل، افتح المسجّل</string>
     <string name="channel_watch">الساعة</string>
     <string name="watch_start_title">البدء من ساعتك؟</string>
     <string name="watch_start_body">اضغط لبدء التسجيل على هاتفك.</string>
@@ -18,6 +19,9 @@
     <string name="w_resume">استئناف</string>
     <string name="w_recording">يسجّل</string>
     <string name="w_paused">متوقف</string>
+    <string name="w_auto_paused">إيقاف تلقائي</string>
+    <string name="w_acquiring">بانتظار إشارة GPS…</string>
+    <string name="w_preview_distance">12.40 كم</string>
     <string name="w_km">كم</string>
     <string name="w_mi">ميل</string>
     <string name="privacy_title">بياناتك</string>

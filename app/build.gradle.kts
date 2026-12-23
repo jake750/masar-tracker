@@ -56,7 +56,14 @@ android {
         compose = true
         buildConfig = true
     }
-    androidResources { generateLocaleConfig = true }
+    androidResources {
+        generateLocaleConfig = true
+        // The libraries bring texts in about 80 languages; Masar speaks two.
+        localeFilters += listOf("en", "ar")
+    }
+    // Play would send an English phone the English texts only, and the language switch in Settings
+    // would then have no Arabic to switch to.
+    bundle { language { enableSplit = false } }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     testOptions { unitTests.isIncludeAndroidResources = true }
     // MapLibre's native code is most of a 54 MB universal APK. Release APKs for testers are

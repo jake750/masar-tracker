@@ -1,0 +1,4 @@
+# Masar's own code is compiled when the app is installed, instead of being interpreted
+# during the first launches. The libraries bring their own profiles.
+Lcom/fourat/masar/**;
+HSPLcom/fourat/masar/**;->**(**)**
