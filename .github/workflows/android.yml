@@ -8,17 +8,25 @@ on:
 
 concurrency:
   group: android-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push replaces a pull request's run. On main a run may be in the middle of
+  # publishing a release, so it finishes and the next one waits.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+# The build runs Gradle plugins and tests from outside: it can read the code and nothing else.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      signed: ${{ steps.signing.outputs.signed }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-java@v4
         with:
@@ -36,22 +44,26 @@ jobs:
 
       - name: Style (ktlint)
         # The standalone CLI: no Gradle task graph, so it doesn't trigger code generation.
+        env:
+          KTLINT_SHA256: b596a05f09364e1997b644152683af12fef58944f3acfabdf78071f5a490eb98
         run: |
-          curl -sSL -o "$RUNNER_TEMP/ktlint" https://github.com/pinterest/ktlint/releases/download/1.7.1/ktlint
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/ktlint" https://github.com/pinterest/ktlint/releases/download/1.7.1/ktlint
+          echo "$KTLINT_SHA256  $RUNNER_TEMP/ktlint" | sha256sum --check
           chmod +x "$RUNNER_TEMP/ktlint"
           "$RUNNER_TEMP/ktlint" --relative "**/src/**/*.kt" "**/*.gradle.kts" "!**/build/**"
 
       - name: Unit tests
-        run: ./gradlew :core:tracking:test testDebugUnitTest --console=plain
+        run: ./gradlew :core:tracking:test testDebugUnitTest --continue --console=plain
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-reports
+          path: "**/build/reports/tests/"
+          if-no-files-found: ignore
 
       - name: Android lint
-        run: |
-          if [ -f app/lint-baseline.xml ] && [ -f wear/lint-baseline.xml ]; then
-            ./gradlew :app:lintDebug :wear:lintDebug --console=plain
-          else
-            echo "::warning::No lint baseline yet: this run creates one (lint-reports artifact) to commit."
-            ./gradlew :app:lintDebug :wear:lintDebug -Dlint.baselines.continue=true --console=plain
-          fi
+        run: ./gradlew :app:lintDebug :wear:lintDebug --console=plain
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -60,17 +72,17 @@ jobs:
           path: |
             app/build/reports/lint-results-debug.html
             wear/build/reports/lint-results-debug.html
-            app/lint-baseline.xml
-            wear/lint-baseline.xml
           if-no-files-found: ignore
 
       - name: Decode signing key
+        id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.MASAR_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/masar.keystore"
             echo "MASAR_KEYSTORE_PATH=$RUNNER_TEMP/masar.keystore" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::No MASAR_KEYSTORE_BASE64 secret: release APKs are signed with the debug key."
           fi
@@ -98,14 +110,30 @@ jobs:
           path: |
             dist/*.apk
             dist/*.aab
+          if-no-files-found: error
+
+  release:
+    # The only job that may write to the repository, and it runs none of the build's code.
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: masar-apks
+          path: dist
 
       - name: Release when the version is new
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.MASAR_KEYSTORE_PATH != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
         run: |
-          tag="${{ steps.version.outputs.tag }}"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo "$tag already released"; exit 0
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "$TAG already released"; exit 0
           fi
-          gh release create "$tag" dist/*.apk dist/*.aab --title "Masar $tag" --generate-notes
+          # The tag goes on the commit these files were built from, even if main has moved on.
+          gh release create "$TAG" dist/*.apk dist/*.aab --target "$GITHUB_SHA" --title "Masar $TAG" --generate-notes
