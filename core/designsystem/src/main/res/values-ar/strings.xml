@@ -30,6 +30,5 @@
     <string name="gps_fair">إشارة GPS مقبولة</string>
     <string name="gps_strong">GPS جاهز</string>
     <string name="hold_to_finish">اضغط مطوّلًا للإنهاء</string>
-    <string name="chart_selected">%1$s · %2$s</string>
     <string name="map_recenter">العودة إلى موقعي</string>
 </resources>

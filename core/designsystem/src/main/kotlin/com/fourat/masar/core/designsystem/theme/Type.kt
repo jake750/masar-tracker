@@ -15,7 +15,6 @@ val PlexFamily = FontFamily(
     Font(R.font.ibmplexsansarabic_regular, FontWeight.Normal),
     Font(R.font.ibmplexsansarabic_medium, FontWeight.Medium),
     Font(R.font.ibmplexsansarabic_semibold, FontWeight.SemiBold),
-    Font(R.font.ibmplexsansarabic_bold, FontWeight.Bold),
 )
 
 /** Numbers: Barlow Condensed, tall and narrow so a big pace fits beside a big distance. */
@@ -45,15 +44,18 @@ val DefaultMasarType = MasarType(
     overline = TextStyle(fontFamily = PlexFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.02.em),
 )
 
+/** Arabic letters join, so tracking either breaks the joins or makes them overlap: it stays at zero. */
+val ArabicMasarType = DefaultMasarType.copy(overline = DefaultMasarType.overline.copy(letterSpacing = 0.em))
+
 private fun plex(weight: FontWeight, size: Int, line: Int, tracking: Double = 0.0) =
     TextStyle(fontFamily = PlexFamily, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = tracking.em)
 
-val MasarTypography = Typography(
-    displayLarge = plex(FontWeight.SemiBold, 48, 56, -0.02),
-    displayMedium = plex(FontWeight.SemiBold, 40, 48, -0.02),
-    displaySmall = plex(FontWeight.SemiBold, 34, 42, -0.015),
-    headlineLarge = plex(FontWeight.SemiBold, 30, 38, -0.01),
-    headlineMedium = plex(FontWeight.SemiBold, 26, 34, -0.01),
+private fun typography(tight: Double) = Typography(
+    displayLarge = plex(FontWeight.SemiBold, 48, 56, -0.02 * tight),
+    displayMedium = plex(FontWeight.SemiBold, 40, 48, -0.02 * tight),
+    displaySmall = plex(FontWeight.SemiBold, 34, 42, -0.015 * tight),
+    headlineLarge = plex(FontWeight.SemiBold, 30, 38, -0.01 * tight),
+    headlineMedium = plex(FontWeight.SemiBold, 26, 34, -0.01 * tight),
     headlineSmall = plex(FontWeight.SemiBold, 22, 30),
     titleLarge = plex(FontWeight.SemiBold, 20, 28),
     titleMedium = plex(FontWeight.SemiBold, 16, 24),
@@ -65,3 +67,6 @@ val MasarTypography = Typography(
     labelMedium = plex(FontWeight.Medium, 13, 18),
     labelSmall = plex(FontWeight.Medium, 11, 16),
 )
+
+val MasarTypography = typography(tight = 1.0)
+val ArabicTypography = typography(tight = 0.0)

@@ -3,6 +3,7 @@ package com.fourat.masar.core.designsystem.component
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -21,11 +22,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -37,8 +41,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,17 +58,24 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import com.fourat.masar.core.designsystem.R
+import com.fourat.masar.core.designsystem.format.numerals
 import com.fourat.masar.core.designsystem.format.sportName
 import com.fourat.masar.core.designsystem.theme.LocalReducedMotion
 import com.fourat.masar.core.designsystem.theme.MasarMotion
@@ -74,6 +89,7 @@ val CardShape = RoundedCornerShape(28.dp)
 fun MasarCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
     color: Color = MasarTheme.colors.surface,
     contentPadding: Dp = 20.dp,
     content: @Composable ColumnScope.() -> Unit,
@@ -86,7 +102,7 @@ fun MasarCard(
             .clip(CardShape)
             .background(color)
             .then(if (!c.isDark && color == c.surface) Modifier.border(1.dp, c.outline, CardShape) else Modifier)
-            .then(if (onClick != null) Modifier.clickable(interaction, null, role = Role.Button, onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(interaction, MasarIndication, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick) else Modifier)
             .padding(contentPadding),
         content = content,
     )
@@ -152,7 +168,7 @@ fun MetricBlock(
             if (rolling) {
                 RollingNumber(value, valueStyle, c.onBackground, description = spoken)
             } else {
-                Text(value, style = valueStyle, color = c.onBackground, modifier = Modifier.semantics { contentDescription = spoken })
+                Text(numerals(value), style = valueStyle, color = c.onBackground, modifier = Modifier.semantics { contentDescription = spoken })
             }
             if (unit != null) {
                 Spacer(Modifier.width(4.dp))
@@ -172,9 +188,15 @@ fun GoalRing(
     track: Color = MasarTheme.colors.surfaceSunken,
     content: @Composable () -> Unit = {},
 ) {
-    val animated by animateFloatAsState(progress.coerceIn(0f, 1.5f), MasarMotion.soft(), label = "ring")
-    Box(modifier, contentAlignment = Alignment.Center) {
+    val target = progress.coerceIn(0f, 1.5f)
+    // Sweeps up from empty once; coming back to the screen shows it where it was.
+    var swept by rememberSaveable { mutableStateOf(false) }
+    val sweep = remember { Animatable(if (swept) target else 0f) }
+    LaunchedEffect(target) { swept = true; sweep.animateTo(target, MasarMotion.soft()) }
+    val range = ProgressBarRangeInfo(progress.coerceIn(0f, 1f), 0f..1f)
+    Box(modifier.semantics { progressBarRangeInfo = range }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
+            val animated = sweep.value
             val s = stroke.toPx()
             val inset = s / 2
             val arcSize = androidx.compose.ui.geometry.Size(size.width - s, size.height - s)
@@ -201,7 +223,7 @@ fun sportIcon(sport: Sport): ImageVector = when (sport) {
 fun SportSelector(selected: Sport, onSelect: (Sport) -> Unit, modifier: Modifier = Modifier) {
     val c = MasarTheme.colors
     Row(
-        modifier.clip(CircleShape).background(c.surfaceRaised).padding(4.dp),
+        modifier.selectableGroup().clip(CircleShape).background(c.surfaceRaised).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Sport.entries.forEach { sport ->
@@ -214,15 +236,16 @@ fun SportSelector(selected: Sport, onSelect: (Sport) -> Unit, modifier: Modifier
                     .pressScale(interaction)
                     .clip(CircleShape)
                     .background(c.accent.copy(alpha = bgAlpha))
-                    .clickable(interaction, null, role = Role.Tab) { onSelect(sport) }
-                    .padding(vertical = 12.dp),
+                    .selectable(isSelected, interaction, MasarIndication, role = Role.RadioButton) { onSelect(sport) }
+                    .defaultMinSize(minHeight = 48.dp)
+                    .padding(horizontal = 4.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val tint = if (isSelected) c.onAccent else c.onSurfaceMuted
                 Icon(sportIcon(sport), null, tint = tint, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(sportName(sport), style = MaterialTheme.typography.labelLarge, color = tint)
+                Text(sportName(sport), style = MaterialTheme.typography.labelLarge, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -239,7 +262,9 @@ fun GpsPill(signal: GpsSignal, modifier: Modifier = Modifier) {
     }
     val bars = when (signal) { GpsSignal.NONE -> 0; GpsSignal.WEAK -> 1; GpsSignal.FAIR -> 2; GpsSignal.STRONG -> 3 }
     Row(
-        modifier.clip(CircleShape).background(c.surfaceRaised).padding(horizontal = 12.dp, vertical = 8.dp),
+        // Announced when it changes: "GPS ready" is what a runner is standing there waiting for.
+        modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+            .clip(CircleShape).background(c.surfaceRaised).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -265,7 +290,7 @@ fun EmptyState(
     Column(modifier.padding(horizontal = 32.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.staggeredAppear(0)) { art() }
         Spacer(Modifier.height(20.dp))
-        Text(title, style = MaterialTheme.typography.titleLarge, color = c.onBackground, textAlign = TextAlign.Center, modifier = Modifier.staggeredAppear(1))
+        Text(title, style = MaterialTheme.typography.titleLarge, color = c.onBackground, textAlign = TextAlign.Center, modifier = Modifier.staggeredAppear(1).semantics { heading() })
         Spacer(Modifier.height(8.dp))
         Text(body, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceMuted, textAlign = TextAlign.Center, modifier = Modifier.staggeredAppear(2))
         if (action != null) {
@@ -278,7 +303,7 @@ fun EmptyState(
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
     Row(modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = MasarTheme.colors.onBackground, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.titleMedium, color = MasarTheme.colors.onBackground, modifier = Modifier.weight(1f).semantics { heading() })
         trailing?.invoke()
     }
 }

@@ -30,6 +30,5 @@
     <string name="gps_fair">GPS fair</string>
     <string name="gps_strong">GPS ready</string>
     <string name="hold_to_finish">Hold to finish</string>
-    <string name="chart_selected">%1$s · %2$s</string>
     <string name="map_recenter">Back to my position</string>
 </resources>

@@ -23,8 +23,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +44,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fourat.masar.core.designsystem.theme.MasarMotion
@@ -77,14 +80,14 @@ fun MasarButton(
             .clip(CircleShape)
             .background(if (enabled) bg else c.surfaceSunken)
             .then(if (tone == ButtonTone.Outline) Modifier.border(1.dp, c.outline, CircleShape) else Modifier)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = MasarIndication, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(contentPadding),
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val tint = if (enabled) fg else c.onSurfaceFaint
         if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-        Text(text, style = MaterialTheme.typography.labelLarge, color = tint)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = tint, textAlign = TextAlign.Center)
     }
 }
 
@@ -106,7 +109,7 @@ fun CircleIconButton(
             .size(size)
             .clip(CircleShape)
             .background(container)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = MasarIndication, role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
@@ -117,7 +120,8 @@ fun CircleIconButton(
 /**
  * Finishing a run is irreversible, and a pocket can press buttons, so it takes a deliberate hold:
  * a ring fills around the button over 1.1 s; letting go early springs it back. A haptic tick
- * confirms. Accessibility services get a plain click action instead of the hold.
+ * confirms. Every press starts from an empty ring, so neither a few quick knocks nor a tap after
+ * a confirmed hold can add up to one. Accessibility services get a plain click action instead.
  */
 @Composable
 fun HoldToConfirmButton(
@@ -135,13 +139,14 @@ fun HoldToConfirmButton(
     val press = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
+    val confirm by rememberUpdatedState(onConfirm)
     Box(
         modifier
             .size(size + 16.dp)
             .semantics {
                 role = Role.Button
                 contentDescription = label
-                onClick(label) { onConfirm(); true }
+                onClick(label) { confirm(); true }
             }
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -149,16 +154,15 @@ fun HoldToConfirmButton(
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     val fill = scope.launch {
                         launch { press.animateTo(MasarMotion.PRESS_SCALE, MasarMotion.press()) }
-                        progress.animateTo(1f, tween(((1f - progress.value) * holdMillis).toInt(), easing = LinearEasing))
+                        progress.snapTo(0f)
+                        progress.animateTo(1f, tween(holdMillis, easing = LinearEasing))
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onConfirm()
+                        confirm()
                     }
                     waitForUpOrCancellation()
-                    if (progress.value < 1f) {
-                        fill.cancel()
-                        scope.launch { press.animateTo(1f, MasarMotion.bounce()) }
-                        scope.launch { progress.animateTo(0f, MasarMotion.soft()) }
-                    }
+                    fill.cancel()
+                    scope.launch { press.animateTo(1f, MasarMotion.bounce()) }
+                    scope.launch { progress.animateTo(0f, MasarMotion.soft()) }
                 }
             },
         contentAlignment = Alignment.Center,

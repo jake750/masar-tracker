@@ -10,6 +10,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.fourat.masar.core.model.ThemeMode
 import com.fourat.masar.core.model.UnitSystem
@@ -65,12 +67,13 @@ fun MasarTheme(
             outline = c.outline, outlineVariant = c.outline, error = c.danger, inverseSurface = c.onBackground, inverseOnSurface = c.background,
         )
     }
+    val arabic = LocalLayoutDirection.current == LayoutDirection.Rtl
     CompositionLocalProvider(
         LocalMasarColors provides c,
-        LocalMasarType provides DefaultMasarType,
+        LocalMasarType provides if (arabic) ArabicMasarType else DefaultMasarType,
         LocalUnitSystem provides units,
         LocalReducedMotion provides rememberReducedMotion(),
     ) {
-        MaterialTheme(colorScheme = scheme, typography = MasarTypography, shapes = MasarShapes, content = content)
+        MaterialTheme(colorScheme = scheme, typography = if (arabic) ArabicTypography else MasarTypography, shapes = MasarShapes, content = content)
     }
 }

@@ -60,6 +60,18 @@ object Formatters {
     fun elevation(meters: Double, units: UnitSystem): String =
         (if (units == UnitSystem.METRIC) meters else meters * FEET_PER_METER).roundToInt().toString()
 
+    /**
+     * "+12" whose plus stays in front inside Arabic text. A bare "+" takes the direction of the
+     * paragraph and jumps behind the number; the invisible left-to-right mark holds it in place.
+     */
+    fun signed(number: String): String = "\u200E+$number"
+
+    /** A change in per cent with its sign, safe inside Arabic text like [signed]. */
+    fun change(fraction: Double): String = String.format(Locale.ROOT, "\u200E%+d%%", (fraction * 100).roundToInt())
+
+    /** A whole number that may be below zero (an altitude under sea level); its minus is held in place like [signed]. */
+    fun whole(value: Double): String = value.roundToInt().let { if (it < 0) "\u200E$it" else "$it" }
+
     fun distanceValue(meters: Double, units: UnitSystem) =
         if (units == UnitSystem.METRIC) meters / 1000.0 else meters / METERS_PER_MILE
 }
