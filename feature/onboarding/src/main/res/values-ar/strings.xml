@@ -17,6 +17,5 @@
     <string name="next">التالي</string>
     <string name="get_started">لنبدأ</string>
     <string name="skip">تخطٍّ</string>
-    <string name="done">هيا</string>
     <string name="page_of">الصفحة %1$s من %2$s</string>
 </resources>

@@ -34,6 +34,9 @@
     <string name="hc_unavailable">Health Connect غير متوفر على هذا الهاتف.</string>
     <string name="hc_update">Health Connect يحتاج تحديثًا.</string>
     <string name="hc_sync_now">زامن الآن</string>
+    <string name="hc_sync_started">تجري مزامنة تمارينك</string>
+    <string name="hc_stop">إيقاف المزامنة</string>
+    <string name="hc_not_allowed">لم يُسمح بالوصول. يمكنك السماح لتطبيق مسار من إعدادات Health Connect.</string>
     <string name="hc_help">يكتب كل تمرين بمساره ومسافته وصعوده وسعراته ونبضه، ويقرأ النبض للتمارين المسجّلة دون حساس.</string>
     <string name="section_reliability">الموثوقية</string>
     <string name="battery_ok">استخدام البطارية دون قيود مفعّل</string>
@@ -44,7 +47,9 @@
     <string name="section_about">حول</string>
     <string name="version">الإصدار %1$s</string>
     <string name="map_attribution">الخرائط © مساهمو OpenStreetMap، البلاطات من OpenFreeMap، والعرض بـMapLibre.</string>
+    <string name="privacy">ماذا يفعل مسار ببياناتك</string>
     <string name="cancel">إلغاء</string>
     <string name="save">حفظ</string>
     <string name="kg">كغ</string>
+    <string name="lb">رطل</string>
 </resources>

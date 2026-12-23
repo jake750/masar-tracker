@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
@@ -17,18 +18,24 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -50,17 +57,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
+import androidx.core.net.toUri
 import androidx.core.os.LocaleListCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -78,6 +94,7 @@ import com.fourat.masar.core.designsystem.component.ButtonTone
 import com.fourat.masar.core.designsystem.component.CircleIconButton
 import com.fourat.masar.core.designsystem.component.MasarButton
 import com.fourat.masar.core.designsystem.component.MasarCard
+import com.fourat.masar.core.designsystem.component.MasarIndication
 import com.fourat.masar.core.designsystem.component.pressScale
 import com.fourat.masar.core.designsystem.theme.MasarMotion
 import com.fourat.masar.core.designsystem.theme.MasarTheme
@@ -85,7 +102,6 @@ import com.fourat.masar.core.model.GpsMode
 import com.fourat.masar.core.model.ThemeMode
 import com.fourat.masar.core.model.UnitSystem
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -96,16 +112,21 @@ import kotlinx.coroutines.launch
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(private val repo: SettingsRepository, val health: HealthConnectManager) : ViewModel() {
-    val settings: StateFlow<UserSettings> = repo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, UserSettings())
+    /** Null until read: drawing the defaults first made every switch slide into place on opening. */
+    val settings: StateFlow<UserSettings?> = repo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val _hcGranted = MutableStateFlow(false)
     val hcGranted = _hcGranted.asStateFlow()
 
     fun refreshHealth() = viewModelScope.launch { _hcGranted.value = health.hasWriteAccess() }
-    fun onHealthResult(granted: Set<String>) = viewModelScope.launch {
-        val ok = granted.isNotEmpty() && health.hasWriteAccess()
+
+    /** [onResult] hears whether workouts can now be written. */
+    fun connectHealth(onResult: (Boolean) -> Unit) = viewModelScope.launch {
+        val ok = health.hasWriteAccess()
         _hcGranted.value = ok
         repo.setHealthConnect(ok)
+        onResult(ok)
     }
+    fun disconnectHealth() = viewModelScope.launch { repo.setHealthConnect(false) }
     fun setUnits(u: UnitSystem) = viewModelScope.launch { repo.setUnits(u) }
     fun setTheme(t: ThemeMode) = viewModelScope.launch { repo.setTheme(t) }
     fun setGps(g: GpsMode) = viewModelScope.launch { repo.setGpsMode(g) }
@@ -113,22 +134,31 @@ class SettingsViewModel @Inject constructor(private val repo: SettingsRepository
     fun setAnnounce(v: Boolean) = viewModelScope.launch { repo.setAnnounceSplits(v) }
     fun setSimulate(v: Boolean) = viewModelScope.launch { repo.setSimulateGps(v) }
     fun setName(v: String) = viewModelScope.launch { repo.setDisplayName(v) }
-    fun setWeight(v: Double) = viewModelScope.launch { repo.setWeight(v.coerceIn(30.0, 250.0)) }
+    fun setWeight(v: Double) = viewModelScope.launch { repo.setWeight(v) }
 }
 
 @SuppressLint("BatteryLife")
 @Composable
-fun SettingsScreen(onBack: () -> Unit, versionName: String, vm: SettingsViewModel = hiltViewModel()) {
-    val s by vm.settings.collectAsStateWithLifecycle()
+fun SettingsScreen(onBack: () -> Unit, onPrivacy: () -> Unit, versionName: String, vm: SettingsViewModel = hiltViewModel()) {
+    val loaded by vm.settings.collectAsStateWithLifecycle()
     val hcGranted by vm.hcGranted.collectAsStateWithLifecycle()
     val c = MasarTheme.colors
     val context = LocalContext.current
-    var editName by remember { mutableStateOf(false) }
-    var editWeight by remember { mutableStateOf(false) }
+    var editName by rememberSaveable { mutableStateOf(false) }
+    var editWeight by rememberSaveable { mutableStateOf(false) }
     var resumeTick by remember { mutableIntStateOf(0) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { resumeTick++; vm.refreshHealth() } }
-    val hcLauncher = rememberLauncherForActivityResult(vm.health.permissionContract()) { vm.onHealthResult(it) }
+    val healthAvailability = remember(resumeTick) { vm.health.availability() }
+    val syncStarted = stringResource(R.string.hc_sync_started)
+    val notAllowed = stringResource(R.string.hc_not_allowed)
+    val hcLauncher = rememberLauncherForActivityResult(vm.health.permissionContract()) {
+        vm.connectHealth { ok ->
+            // Earlier workouts go over at once instead of after the next one. After two refusals
+            // Android no longer shows the dialog, and the button would seem to do nothing.
+            if (ok) HealthConnectSyncWorker.enqueue(context) else Toast.makeText(context, notAllowed, Toast.LENGTH_LONG).show()
+        }
+    }
     val batteryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { resumeTick++ }
     val ignoresBattery = remember(resumeTick) { context.getSystemService<PowerManager>()?.isIgnoringBatteryOptimizations(context.packageName) == true }
 
@@ -137,15 +167,16 @@ fun SettingsScreen(onBack: () -> Unit, versionName: String, vm: SettingsViewMode
         Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             CircleIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), onBack)
             Spacer(Modifier.width(14.dp))
-            Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium, color = c.onBackground)
+            Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium, color = c.onBackground, modifier = Modifier.semantics { heading() })
         }
+        val s = loaded ?: return@Column
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Section(stringResource(R.string.section_you)) {
                 ValueRow(stringResource(R.string.name), s.displayName.ifBlank { stringResource(R.string.name_unset) }) { editName = true }
-                ValueRow(stringResource(R.string.weight), "${s.weightKg.toInt()} ${stringResource(R.string.kg)}", stringResource(R.string.weight_help)) { editWeight = true }
+                ValueRow(stringResource(R.string.weight), "${weightText(s.weightKg, s.units)} ${weightUnit(s.units)}", stringResource(R.string.weight_help)) { editWeight = true }
             }
 
             Section(stringResource(R.string.section_display)) {
@@ -172,21 +203,27 @@ fun SettingsScreen(onBack: () -> Unit, versionName: String, vm: SettingsViewMode
             }
 
             Section(stringResource(R.string.section_health)) {
-                when (vm.health.availability()) {
+                when (healthAvailability) {
                     HealthConnectAvailability.UNAVAILABLE -> Text(stringResource(R.string.hc_unavailable), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceMuted)
                     HealthConnectAvailability.NEEDS_UPDATE -> {
                         Text(stringResource(R.string.hc_update), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceMuted)
                         MasarButton(stringResource(R.string.hc_connect), {
                             context.openFirst(
-                                Uri.parse("market://details?id=com.google.android.apps.healthdata"),
-                                Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata"),
+                                "market://details?id=com.google.android.apps.healthdata".toUri(),
+                                "https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata".toUri(),
                             )
                         }, tone = ButtonTone.Tonal)
                     }
                     HealthConnectAvailability.AVAILABLE -> {
                         if (hcGranted && s.healthConnect) {
                             StatusLine(Icons.Rounded.Favorite, stringResource(R.string.hc_connected), c.heart)
-                            MasarButton(stringResource(R.string.hc_sync_now), { HealthConnectSyncWorker.enqueue(context) }, tone = ButtonTone.Tonal)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                                MasarButton(stringResource(R.string.hc_sync_now), {
+                                    HealthConnectSyncWorker.enqueue(context)
+                                    Toast.makeText(context, syncStarted, Toast.LENGTH_SHORT).show()
+                                }, tone = ButtonTone.Tonal)
+                                TextButton({ vm.disconnectHealth() }) { Text(stringResource(R.string.hc_stop), color = c.onSurfaceMuted) }
+                            }
                         } else {
                             MasarButton(stringResource(R.string.hc_connect), { hcLauncher.launch(vm.health.permissions) }, icon = Icons.Rounded.Favorite, modifier = Modifier.testTag("hc-connect"))
                         }
@@ -201,11 +238,11 @@ fun SettingsScreen(onBack: () -> Unit, versionName: String, vm: SettingsViewMode
                 } else {
                     StatusLine(Icons.Rounded.Warning, stringResource(R.string.battery_restricted), c.warning)
                     MasarButton(stringResource(R.string.battery_fix), {
-                        runCatching { batteryLauncher.launch(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))) }
+                        runCatching { batteryLauncher.launch(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${context.packageName}".toUri())) }
                     }, tone = ButtonTone.Tonal)
                 }
                 Text(stringResource(R.string.oem_help), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceMuted)
-                TextButton({ context.openFirst(Uri.parse("https://dontkillmyapp.com")) }) {
+                TextButton({ context.openFirst("https://dontkillmyapp.com".toUri()) }) {
                     Text(stringResource(R.string.open_guide), color = c.accentInk)
                 }
             }
@@ -213,27 +250,42 @@ fun SettingsScreen(onBack: () -> Unit, versionName: String, vm: SettingsViewMode
             Section(stringResource(R.string.section_about)) {
                 Text(stringResource(R.string.version, versionName), style = MaterialTheme.typography.bodyMedium, color = c.onBackground)
                 Text(stringResource(R.string.map_attribution), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceMuted)
+                TextButton(onPrivacy) { Text(stringResource(R.string.privacy), color = c.accentInk) }
             }
             Spacer(Modifier.height(24.dp))
         }
-    }
-
-    if (editName) TextDialog(stringResource(R.string.name), s.displayName, KeyboardType.Text, { editName = false }) { vm.setName(it); editName = false }
-    if (editWeight) TextDialog(stringResource(R.string.weight), s.weightKg.toInt().toString(), KeyboardType.Number, { editWeight = false }) {
-        it.toDoubleOrNull()?.let(vm::setWeight); editWeight = false
+        if (editName) {
+            TextDialog(
+                stringResource(R.string.name), s.displayName,
+                KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done), { editName = false },
+            ) { vm.setName(it); editName = false }
+        }
+        if (editWeight) {
+            TextDialog(
+                "${stringResource(R.string.weight)} (${weightUnit(s.units)})", weightText(s.weightKg, s.units),
+                KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done), { editWeight = false },
+                valid = { parseWeight(it, s.units) != null },
+            ) { parseWeight(it, s.units)?.let(vm::setWeight); editWeight = false }
+        }
     }
 }
 
 @Composable
+private fun weightUnit(units: UnitSystem) = stringResource(if (units == UnitSystem.METRIC) R.string.kg else R.string.lb)
+
+@Composable
 private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Text(title, style = MasarTheme.type.overline, color = MasarTheme.colors.onSurfaceMuted, modifier = Modifier.padding(top = 12.dp, start = 4.dp))
+    Text(title, style = MasarTheme.type.overline, color = MasarTheme.colors.onSurfaceMuted, modifier = Modifier.padding(top = 12.dp, start = 4.dp).semantics { heading() })
     MasarCard(Modifier.fillMaxWidth()) { Column(verticalArrangement = Arrangement.spacedBy(16.dp), content = content) }
 }
 
 @Composable
 private fun ValueRow(label: String, value: String, help: String? = null, onClick: () -> Unit) {
     val c = MasarTheme.colors
-    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.titleSmall, color = c.onBackground)
             if (help != null) Text(help, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceMuted)
@@ -245,13 +297,17 @@ private fun ValueRow(label: String, value: String, help: String? = null, onClick
 @Composable
 private fun SwitchRow(label: String, help: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val c = MasarTheme.colors
-    Row(modifier.fillMaxWidth().clickable(role = Role.Switch) { onChange(!checked) }, verticalAlignment = Alignment.CenterVertically) {
+    // One control for TalkBack: the row carries the label and the on/off state, the switch only shows it.
+    Row(
+        modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).toggleable(checked, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(label, style = MaterialTheme.typography.titleSmall, color = c.onBackground)
             Text(help, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceMuted)
         }
         Switch(
-            checked, onChange,
+            checked, null,
             colors = SwitchDefaults.colors(checkedTrackColor = c.accent, checkedThumbColor = c.onAccent, uncheckedTrackColor = c.surfaceSunken),
         )
     }
@@ -264,23 +320,24 @@ private fun <T> Segmented(label: String, options: List<Pair<T, String>>, selecte
         Text(label, style = MaterialTheme.typography.titleSmall, color = c.onBackground)
         if (help != null) Text(help, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceMuted)
         Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth().clip(CircleShape).background(c.surfaceSunken).padding(4.dp)) {
+        Row(Modifier.fillMaxWidth().selectableGroup().clip(CircleShape).background(c.surfaceSunken).padding(4.dp)) {
             options.forEach { (value, text) ->
                 val on = value == selected
                 val a by animateFloatAsState(if (on) 1f else 0f, MasarMotion.soft(), label = "seg")
                 val interaction = remember { MutableInteractionSource() }
                 Box(
                     Modifier.weight(1f).pressScale(interaction).clip(CircleShape).background(c.onBackground.copy(alpha = a))
-                        .clickable(interaction, null, role = Role.RadioButton) { onSelect(value) }.padding(vertical = 10.dp),
+                        .selectable(on, interaction, MasarIndication, role = Role.RadioButton) { onSelect(value) }
+                        .heightIn(min = 48.dp).padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text(text, style = MaterialTheme.typography.labelLarge, color = if (on) c.background else c.onSurfaceMuted) }
+                ) { Text(text, style = MaterialTheme.typography.labelLarge, color = if (on) c.background else c.onSurfaceMuted, textAlign = TextAlign.Center) }
             }
         }
     }
 }
 
 @Composable
-private fun StatusLine(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, tint: androidx.compose.ui.graphics.Color) {
+private fun StatusLine(icon: ImageVector, text: String, tint: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
@@ -289,18 +346,21 @@ private fun StatusLine(icon: androidx.compose.ui.graphics.vector.ImageVector, te
 }
 
 @Composable
-private fun TextDialog(title: String, initial: String, type: KeyboardType, onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    var v by remember { mutableStateOf(initial) }
+private fun TextDialog(title: String, initial: String, keyboard: KeyboardOptions, onDismiss: () -> Unit, valid: (String) -> Boolean = { true }, onSave: (String) -> Unit) {
+    var v by rememberSaveable { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(v, { v = it.take(24) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = type)) },
-        confirmButton = { TextButton({ onSave(v) }) { Text(stringResource(R.string.save)) } },
+        text = {
+            OutlinedTextField(
+                v, { v = it.take(24) }, singleLine = true, isError = !valid(v),
+                keyboardOptions = keyboard, keyboardActions = KeyboardActions { if (valid(v)) onSave(v) },
+            )
+        },
+        confirmButton = { TextButton({ onSave(v) }, enabled = valid(v)) { Text(stringResource(R.string.save)) } },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
-
-@Suppress("unused") private val l = Locale.ROOT
 
 /** Opens the first link something on the phone can handle; nothing happens (no crash) if none can. */
 private fun Context.openFirst(vararg uris: Uri) {

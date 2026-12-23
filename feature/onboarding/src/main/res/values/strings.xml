@@ -17,6 +17,5 @@
     <string name="next">Next</string>
     <string name="get_started">Get started</string>
     <string name="skip">Skip</string>
-    <string name="done">Let\'s go</string>
     <string name="page_of">Page %1$s of %2$s</string>
 </resources>
