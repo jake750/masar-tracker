@@ -11,7 +11,9 @@
     <string name="goal_done">Goal reached. Anything more is a bonus.</string>
     <string name="goal_edit">Change weekly goal</string>
     <string name="goal_dialog_title">Weekly distance goal</string>
-    <string name="start_run_cta">Start a %1$s</string>
+    <string name="start_run">Start a run</string>
+    <string name="start_ride">Start a ride</string>
+    <string name="start_walk">Start a walk</string>
     <string name="last_activity">Latest</string>
     <string name="see_all">See all</string>
     <string name="activities_label">Activities</string>
@@ -21,15 +23,20 @@
     <string name="period_week">Week</string>
     <string name="period_month">Month</string>
     <string name="period_year">Year</string>
-    <string name="totals">Totals</string>
     <string name="distance_per_day">Distance per day</string>
     <string name="distance_per_week">Distance per week</string>
     <string name="distance_per_month">Distance per month</string>
     <string name="records">Personal records</string>
     <string name="no_records">Records appear after your first activity. 1K, 5K, 10K, longest run and more.</string>
     <string name="chart_bars_desc">Bar chart of distance per period, total %1$s %2$s</string>
-    <string name="vs_last">%1$s vs last %2$s</string>
-    <string name="streak">%1$s-week streak</string>
+    <string name="chart_goal_line">Dashed line: %1$s %2$s a day reaches your goal</string>
+    <string name="vs_last_week">%1$s vs this point last week</string>
+    <string name="vs_last_month">%1$s vs this point last month</string>
+    <string name="vs_last_year">%1$s vs this point last year</string>
+    <plurals name="streak_weeks">
+        <item quantity="one">%1$s-week streak</item>
+        <item quantity="other">%1$s-week streak</item>
+    </plurals>
     <string name="empty_home_title">Lace up</string>
     <string name="empty_home_body">Record your first activity and this page fills with your week, your goal and your bests.</string>
     <string name="cancel">Cancel</string>
