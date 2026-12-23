@@ -54,7 +54,8 @@ object BestEfforts {
         return out
     }
 
-    private const val SHORT_GAP_MS = 30_000L
+    /** Just above [TrackingEngine.MAX_POINT_GAP_MS]: a longer silence is a stop unless ground was covered. */
+    private const val SHORT_GAP_MS = 12_000L
 
     /** m/s: slower than this across a long gap means the athlete was standing. */
     private const val MOVING_ACROSS_GAP = 0.5

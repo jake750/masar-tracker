@@ -1,6 +1,7 @@
 package com.fourat.masar.core.tracking
 
 import com.fourat.masar.core.model.Sport
+import kotlin.math.roundToInt
 
 object Calories {
     /** MET-based estimate: kcal = MET × kg × hours, nudged by speed for runs and rides. */
@@ -13,6 +14,6 @@ object Calories {
             Sport.RIDE -> (kmh / 2.5).coerceIn(4.0, 14.0)
             Sport.WALK -> (kmh * 0.75).coerceIn(2.5, 5.5)
         }
-        return (met * weightKg * hours).toInt()
+        return (met * weightKg * hours).roundToInt()
     }
 }

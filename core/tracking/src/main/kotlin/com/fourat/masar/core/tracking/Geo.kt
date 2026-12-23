@@ -37,8 +37,15 @@ object Geo {
 class LocalProjection(private val originLat: Double, private val originLon: Double) {
     private val cosLat = cos(Math.toRadians(originLat))
 
-    fun toEast(lon: Double): Double = Math.toRadians(lon - originLon) * Geo.EARTH_RADIUS * cosLat
+    fun toEast(lon: Double): Double = Math.toRadians(wrap(lon - originLon)) * Geo.EARTH_RADIUS * cosLat
     fun toNorth(lat: Double): Double = Math.toRadians(lat - originLat) * Geo.EARTH_RADIUS
     fun toLat(north: Double): Double = originLat + Math.toDegrees(north / Geo.EARTH_RADIUS)
-    fun toLon(east: Double): Double = originLon + Math.toDegrees(east / (Geo.EARTH_RADIUS * cosLat))
+    fun toLon(east: Double): Double = wrap(originLon + Math.toDegrees(east / (Geo.EARTH_RADIUS * cosLat)))
+
+    /** Longitudes jump from 180 to -180 at the date line (Fiji); a step across it is short, not a lap of the Earth. */
+    private fun wrap(degrees: Double): Double = when {
+        degrees > 180 -> degrees - 360
+        degrees < -180 -> degrees + 360
+        else -> degrees
+    }
 }

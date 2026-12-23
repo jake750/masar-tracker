@@ -68,6 +68,26 @@ class BestEffortsAndPolicyTest {
         assertThat(gpx).contains("<time>1970-01-01T00:01:00Z</time>")
     }
 
+    @Test fun `a 20 second stop is left out of best efforts as it is out of moving time`() {
+        val pts = listOf(
+            TrackPoint(0, 0.0, 0.0, distance = 0.0),
+            TrackPoint(100_000, 0.0, 0.0, distance = 400.0),
+            TrackPoint(120_000, 0.0, 0.0, distance = 408.0), // stood at a crossing
+            TrackPoint(220_000, 0.0, 0.0, distance = 808.0),
+        )
+        assertThat(BestEfforts.movingTimeline(pts).last()).isEqualTo(200_000)
+    }
+
+    @Test fun `gpx drops characters that XML does not allow`() {
+        val gpx = Gpx.write("Run\u0000\u000B home \uD83C", Sport.RUN, 0, emptyList())
+        assertThat(gpx).contains("<name>Run home </name>")
+    }
+
+    @Test fun `calories are rounded, not cut`() {
+        // 6 MET × 70 kg × 599.5 s = 69.94 kcal
+        assertThat(Calories.estimate(Sport.RUN, 599_500, 900.0)).isEqualTo(70)
+    }
+
     @Test fun `calorie estimate is in a sane range for a 5k run`() {
         assertThat(Calories.estimate(Sport.RUN, 27 * 60_000L, 5_000.0)).isIn(com.google.common.collect.Range.closed(300, 420))
     }

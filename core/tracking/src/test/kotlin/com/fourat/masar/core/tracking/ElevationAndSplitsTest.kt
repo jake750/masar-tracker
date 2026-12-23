@@ -20,6 +20,23 @@ class ElevationAndSplitsTest {
         assertThat(s.loss).isEqualTo(0.0)
     }
 
+    @Test fun `noisy altitude that reports its poor accuracy adds little climbing in an hour`() {
+        val gains = (1..10).map { seed ->
+            val rnd = java.util.Random(seed.toLong())
+            var s = ElevationState()
+            repeat(3_600) { s = ElevationTracker.update(s, 50 + rnd.nextGaussian() * 3, 6f) }
+            s.gain
+        }
+        assertThat(gains.average()).isLessThan(15.0) // 145 m before the fix
+    }
+
+    @Test fun `hills are still measured when the reported accuracy is only fair`() {
+        // Five hills of 40 m, ten minutes each.
+        var s = ElevationState()
+        repeat(3_000) { s = ElevationTracker.update(s, 50 + 20 * (1 - Math.cos(it / 600.0 * 2 * Math.PI)), 6f) }
+        assertThat(s.gain).isWithin(12.0).of(200.0)
+    }
+
     @Test fun `ignores altitude with poor vertical accuracy`() {
         val s = ElevationTracker.update(ElevationState(), 500.0, verticalAccuracy = 60f)
         assertThat(s.smoothed).isNull()

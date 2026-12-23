@@ -45,6 +45,41 @@ class GeoAndPolylineTest {
         assertThat(simple[1]).isEqualTo(LatLng(36.0, 10.001))
     }
 
+    @Test fun `an out-and-back route keeps its turning point when simplified`() {
+        // 1 km east and back along the same road, finishing 20 m past the start.
+        val proj = LocalProjection(36.83, 10.23)
+        val east = (0..100).map { it * 10.0 } + (1..102).map { 1000.0 - it * 10.0 }
+        val simple = Polyline.simplify(east.map { LatLng(36.83, proj.toLon(it)) }, 4.0)
+        val length = simple.zipWithNext { a, b -> Geo.distance(a.latitude, a.longitude, b.latitude, b.longitude) }.sum()
+        assertThat(length).isWithin(5.0).of(2020.0)
+    }
+
+    @Test fun `a very long route is simplified until it fits the thumbnail budget`() {
+        val rnd = java.util.Random(5)
+        val proj = LocalProjection(36.83, 10.23)
+        var x = 0.0; var y = 0.0; var h = 0.0
+        val ride = List(36_000) { h += rnd.nextGaussian() * 0.05; x += 7 * Math.cos(h); y += 7 * Math.sin(h); LatLng(proj.toLat(y), proj.toLon(x)) }
+        val small = Polyline.simplify(ride, 4.0, maxPoints = 400)
+        assertThat(small.size).isAtMost(400)
+        assertThat(small.size).isGreaterThan(100)
+        assertThat(small.first()).isEqualTo(ride.first())
+        assertThat(small.last()).isEqualTo(ride.last())
+        // A route already within the budget keeps its full detail.
+        assertThat(Polyline.simplify(ride.take(500), 4.0, maxPoints = 400)).isEqualTo(Polyline.simplify(ride.take(500), 4.0))
+    }
+
+    @Test fun `a polyline cut in the middle of a point drops that point`() {
+        val encoded = Polyline.encode(listOf(LatLng(36.83, 10.23), LatLng(36.84, 10.24)))
+        val oneLatitude = Polyline.encode(listOf(LatLng(36.85, 0.0))).dropLast(1) // the longitude 0 is the last character
+        assertThat(Polyline.decode(encoded + oneLatitude)).hasSize(2)
+    }
+
+    @Test fun `local projection works across the date line`() {
+        val p = LocalProjection(-16.8, 179.999)
+        assertThat(p.toEast(-179.999)).isWithin(1.0).of(Geo.distance(-16.8, 179.999, -16.8, -179.999))
+        assertThat(p.toLon(p.toEast(-179.999))).isWithin(1e-9).of(-179.999)
+    }
+
     @Test fun `demo route is a real multi-kilometre loop`() {
         val sim = RouteSimulator(laps = 1.0)
         assertThat(sim.totalDistance).isWithin(150.0).of(4_425.0)

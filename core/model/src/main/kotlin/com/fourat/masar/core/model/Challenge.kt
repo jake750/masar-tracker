@@ -7,8 +7,8 @@ enum class ChallengeMetric { DISTANCE, MOVING_TIME, ELEVATION, ACTIVITIES }
 
 /**
  * A friendly weekly challenge. Masar is local-first: a challenge travels between friends as a
- * signed-free, compact share code (see ChallengeCodec), and each friend sends back progress
- * cards that are merged into the leaderboard.
+ * compact, unsigned share link (see ChallengeRepository in core:data), and each friend sends back
+ * a progress card that is merged into the leaderboard.
  */
 @Serializable
 data class Challenge(

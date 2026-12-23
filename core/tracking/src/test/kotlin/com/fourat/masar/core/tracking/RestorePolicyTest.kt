@@ -27,6 +27,10 @@ class RestorePolicyTest {
         assertThat(RestorePolicy.shouldResume(SessionStatus.RECORDING, now + 10 * minute, now)).isFalse()
     }
 
+    @Test fun `a small clock correction does not end a session`() {
+        assertThat(RestorePolicy.shouldResume(SessionStatus.RECORDING, now + 5_000, now)).isTrue()
+    }
+
     @Test fun `only sessions with a real track are kept`() {
         assertThat(RestorePolicy.worthKeeping(pointCount = 1, distanceMeters = 500.0)).isFalse()
         assertThat(RestorePolicy.worthKeeping(pointCount = 40, distanceMeters = 60.0)).isFalse()

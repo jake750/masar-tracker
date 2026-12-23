@@ -7,6 +7,7 @@ import com.fourat.masar.core.model.SessionStatus
 import com.fourat.masar.core.model.Split
 import com.fourat.masar.core.model.Sport
 import com.fourat.masar.core.model.TrackPoint
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.serialization.Serializable
@@ -52,6 +53,19 @@ data class EngineState(
      * long or implausible one starts a new segment and adds neither distance nor moving time.
      */
     val bridgeFromMs: Long? = null,
+    /** When [currentSpeed] was measured, i.e. the time of the newest accepted fix. */
+    val speedAtMs: Long? = null,
+    /** When [lastAccuracy] was reported, by an accepted fix or a refused one. */
+    val accuracyAtMs: Long? = null,
+    /** While auto-paused: the moment moving time stopped. */
+    val autoPausedAtMs: Long? = null,
+    /** While auto-paused: when the current run of fast fixes set off, if there is one. */
+    val fastSinceMs: Long? = null,
+    /**
+     * Ground covered since the last track point according to Doppler speed, plus or minus what earlier steps
+     * left unused or took too much; null when it was not measured all the way.
+     */
+    val dopplerMeters: Double? = 0.0,
 )
 
 /** What a sample did to the session, so the service can persist and announce it. */
@@ -88,8 +102,25 @@ class TrackingEngine private constructor(initial: EngineState) {
         /** Fixes needed above the resume speed before an auto-pause ends. */
         const val RESUME_SAMPLES = 2
 
-        /** Smoothing for the displayed speed / pace (EMA weight of the newest fix). */
-        const val SPEED_ALPHA = 0.35
+        /** Smoothing time constant for the displayed speed / pace. In seconds, so the lag is the same at every sampling rate. */
+        const val SPEED_TAU_S = 2.3
+
+        /** No fix for this long means the signal is lost. Longer than the batches the chip may hold back (15 s). */
+        const val GPS_LOST_MS = 20_000L
+
+        /** Up to this gap the athlete is taken to have set off halfway between the last slow fix and the first fast one. */
+        const val MAX_SET_OFF_GAP_MS = 20_000L
+
+        /**
+         * Position noise zig-zags across the true line and lengthens every short step, by up to a
+         * tenth when walking. A step may not be longer than what Doppler speed says was covered,
+         * plus this margin. The difference is carried over to the next steps, because the filter cuts
+         * a corner and makes up for it in the next step...
+         */
+        const val DOPPLER_MARGIN = 1.03
+
+        /** ...but is never cut below this share: some receivers report too low a speed at walking pace. */
+        const val MIN_STEP_SHARE = 0.88
 
         /** Heart rate and cadence older than this are treated as unknown. */
         const val SENSOR_STALE_MS = 10_000L
@@ -117,6 +148,7 @@ class TrackingEngine private constructor(initial: EngineState) {
                     bridgeFromMs = if (bridging) alive else null,
                     slowSinceMs = null,
                     fastSamples = 0,
+                    fastSinceMs = null,
                     heartRate = null,
                     heartRateAtMs = null,
                     cadence = null,
@@ -143,28 +175,48 @@ class TrackingEngine private constructor(initial: EngineState) {
         // After a restore the filter starts empty, so the engine itself refuses fixes from the past:
         // a stale batched fix (or a clock that went backwards) would otherwise rewind time and distance.
         val lastTime = s.bridgeFromMs ?: s.lastCommitted?.timeMs ?: s.movingSinceMs
-        if (lastTime != null && sample.timeMs <= lastTime) {
+        // The provider may first hand over a cached fix from before Start or Resume.
+        val notBefore = max(s.startTimeMs, s.movingSinceMs ?: s.startTimeMs)
+        if (sample.timeMs < notBefore || (lastTime != null && sample.timeMs <= lastTime)) {
             return EngineUpdate(rejected = KalmanLocationFilter.RejectReason.OUT_OF_ORDER)
         }
 
         val result = filter.process(sample.timeMs, sample.latitude, sample.longitude, sample.accuracy, sample.speed)
         if (result is KalmanLocationFilter.Result.Rejected) {
-            state = s.copy(lastAccuracy = sample.accuracy)
+            if (result.reason != KalmanLocationFilter.RejectReason.INVALID) state = s.copy(lastAccuracy = sample.accuracy, accuracyAtMs = sample.timeMs)
             return EngineUpdate(rejected = result.reason)
         }
         result as KalmanLocationFilter.Result.Accepted
-        // Doppler speed from the GNSS chip is far less noisy than differentiated positions; prefer it.
-        // A re-seeded filter has no velocity yet, so without Doppler the previous estimate stands.
-        val rawSpeed = sample.speed?.toDouble()?.takeIf { it >= 0 }
-            ?: if (result.reseeded) s.currentSpeed else result.speed
-        val speed = if (s.status == SessionStatus.ACQUIRING) rawSpeed else s.currentSpeed + SPEED_ALPHA * (rawSpeed - s.currentSpeed)
-        var next = s.copy(lastAccuracy = sample.accuracy, currentSpeed = speed)
+        val last = s.lastCommitted
+        val step = last?.let { Geo.distance(it.latitude, it.longitude, result.latitude, result.longitude) } ?: 0.0
+        // Doppler speed from the GNSS chip is far less noisy than differentiated positions; prefer it,
+        // unless it is impossible for the sport.
+        val doppler = sample.speed?.toDouble()?.takeIf { it >= 0 && it <= s.sport.maxPlausibleSpeed }
+        // Noisier fixes need longer steps, or their zig-zag is counted as distance. Without Doppler
+        // nothing else tells wandering fixes from walking, so the step must clearly beat the noise.
+        val minStep = max(s.sport.minStep, sample.accuracy * if (doppler != null) 0.75 else 2.0)
+        val rawSpeed = doppler ?: positionSpeed(s, result, step, sample.timeMs)
+        val sinceFix = s.speedAtMs?.let { (sample.timeMs - it) / 1000.0 }
+        val speed = if (s.status == SessionStatus.ACQUIRING || sinceFix == null) {
+            rawSpeed
+        } else {
+            s.currentSpeed + (1 - exp(-sinceFix / SPEED_TAU_S)) * (rawSpeed - s.currentSpeed)
+        }
+        // Only on foot: a bike's steps are too long for noise to matter, and cutting them loses real ground.
+        val measured = s.sport != Sport.RIDE && doppler != null && doppler >= s.sport.autoPauseSpeed &&
+            sinceFix != null && sinceFix * 1000 <= MAX_POINT_GAP_MS
+        val dopplerMeters = if (measured) s.dopplerMeters?.plus(doppler * sinceFix) else null
+        var next = s.copy(
+            lastAccuracy = sample.accuracy,
+            accuracyAtMs = sample.timeMs,
+            currentSpeed = speed,
+            speedAtMs = sample.timeMs,
+            dopplerMeters = dopplerMeters,
+        )
         var statusChange: SessionStatus? = null
 
         // First fix after process death: decide whether the outage was continuous movement.
         s.bridgeFromMs?.let { from ->
-            val last = s.lastCommitted
-            val step = last?.let { Geo.distance(it.latitude, it.longitude, result.latitude, result.longitude) } ?: 0.0
             val gapMs = sample.timeMs - (last?.timeMs ?: from)
             val plausible = gapMs > 0 && step / (gapMs / 1000.0) <= s.sport.maxPlausibleSpeed
             val bridged = sample.timeMs - from <= MAX_BRIDGE_MS && plausible
@@ -174,7 +226,10 @@ class TrackingEngine private constructor(initial: EngineState) {
                 next.copy(
                     bridgeFromMs = null,
                     segment = next.segment + 1,
+                    elevation = ElevationTracker.newSegment(next.elevation),
                     movingSinceMs = if (next.status == SessionStatus.RECORDING) sample.timeMs else null,
+                    // The set-off is searched for from here on, never back inside the outage.
+                    autoPausedAtMs = if (next.status == SessionStatus.AUTO_PAUSED) sample.timeMs else null,
                 )
             }
         }
@@ -185,7 +240,8 @@ class TrackingEngine private constructor(initial: EngineState) {
             statusChange = SessionStatus.RECORDING
         }
 
-        // Auto-pause with hysteresis. Moving time stops retroactively at the moment speed first fell.
+        // Auto-pause with hysteresis. Moving time stops retroactively at the moment speed first fell,
+        // and starts again retroactively at the moment the athlete set off.
         if (next.autoPause) {
             val sp = next.sport
             when (next.status) {
@@ -200,6 +256,8 @@ class TrackingEngine private constructor(initial: EngineState) {
                                 movingSinceMs = null,
                                 slowSinceMs = null,
                                 fastSamples = 0,
+                                fastSinceMs = null,
+                                autoPausedAtMs = slowSince,
                             )
                             statusChange = SessionStatus.AUTO_PAUSED
                         }
@@ -208,10 +266,22 @@ class TrackingEngine private constructor(initial: EngineState) {
                     }
                 }
                 SessionStatus.AUTO_PAUSED -> {
-                    val fast = if (rawSpeed > sp.autoResumeSpeed) next.fastSamples + 1 else 0
-                    next = next.copy(fastSamples = fast)
-                    if (fast >= RESUME_SAMPLES) {
-                        next = next.copy(status = SessionStatus.RECORDING, movingSinceMs = sample.timeMs, fastSamples = 0)
+                    // Without Doppler, noise alone looks fast: the athlete must also have left the spot.
+                    val isFast = rawSpeed > sp.autoResumeSpeed && (doppler != null || step >= minStep)
+                    val fast = if (isFast) next.fastSamples + 1 else 0
+                    val fastSince = if (isFast) next.fastSinceMs ?: setOffTime(s.speedAtMs, sample.timeMs, step, rawSpeed) else null
+                    // Slower than the resume speed (a steep climb), but clearly under way.
+                    val leftSlowly = rawSpeed >= sp.autoPauseSpeed && step >= 2 * minStep
+                    next = next.copy(fastSamples = fast, fastSinceMs = fastSince)
+                    if (fast >= RESUME_SAMPLES || leftSlowly) {
+                        val setOff = fastSince ?: (sample.timeMs - (step / rawSpeed * 1000).toLong())
+                        next = next.copy(
+                            status = SessionStatus.RECORDING,
+                            movingSinceMs = max(setOff, next.autoPausedAtMs ?: setOff),
+                            fastSamples = 0,
+                            fastSinceMs = null,
+                            autoPausedAtMs = null,
+                        )
                         statusChange = SessionStatus.RECORDING
                     }
                 }
@@ -219,35 +289,31 @@ class TrackingEngine private constructor(initial: EngineState) {
             }
         }
 
-        val elevation = ElevationTracker.update(next.elevation, sample.altitude, sample.verticalAccuracy)
+        val moving = next.status == SessionStatus.RECORDING
+        val elevation = ElevationTracker.update(next.elevation, sample.altitude, sample.verticalAccuracy, sinceFix ?: 1.0, counting = moving)
         next = next.copy(elevation = elevation)
 
         // Decide whether this fix becomes a track point.
-        val last = next.lastCommitted
-        val moving = next.status == SessionStatus.RECORDING
         var committed: TrackPoint? = null
         var newSplit: Split? = null
         if (last == null) {
             committed = point(sample, result, next, distance = next.distance)
         } else if (moving) {
-            val step = Geo.distance(last.latitude, last.longitude, result.latitude, result.longitude)
             val gapMs = sample.timeMs - last.timeMs
             val sameSegment = last.segment == next.segment
-            // Noisier fixes need longer steps, or their zig-zag is counted as distance.
-            val minStep = max(next.sport.minStep, sample.accuracy * 0.75)
             // Standing still with auto-pause off: the fix cloud wanders a few metres. Neither the
             // forced time-based commit nor a step just over minStep may turn that into distance.
-            val stationary = speed < next.sport.autoPauseSpeed && step < 2 * minStep
+            val stationary = if (doppler != null) speed < next.sport.autoPauseSpeed && step < 2 * minStep else step < minStep
             val due = step >= minStep || (gapMs >= MAX_POINT_GAP_MS && !stationary)
             if (!sameSegment || result.reseeded || (due && !stationary)) {
                 val plausible = gapMs > 0 && step / (gapMs / 1000.0) <= next.sport.maxPlausibleSpeed
                 val add = when {
                     !sameSegment -> 0.0 // a manual pause or a long outage: ground covered meanwhile does not count
-                    // The filter gave up on its track and jumped here (multipath, a sustained bad
-                    // run of fixes). Only a physically possible jump counts in full; otherwise the
-                    // athlete is assumed to have kept their pace across the gap.
-                    result.reseeded -> if (plausible) step else min(step, s.currentSpeed * gapMs / 1000.0)
-                    else -> step
+                    // Only a physically possible step counts in full. An impossible one is the filter
+                    // correcting itself (a poor first fix, a run of multipath): there the athlete is
+                    // assumed to have kept their pace across the gap.
+                    plausible -> withoutZigZag(step, dopplerMeters)
+                    else -> min(step, s.currentSpeed * gapMs / 1000.0)
                 }
                 val distance = next.distance + add
                 committed = point(sample, result, next, distance)
@@ -262,6 +328,7 @@ class TrackingEngine private constructor(initial: EngineState) {
             next = next.copy(
                 splitState = split,
                 lastCommitted = committed,
+                dopplerMeters = dopplerMeters?.let { (it - (next.distance - s.distance)).coerceIn(-2 * minStep, 2 * minStep) } ?: 0.0,
                 pointCount = next.pointCount + 1,
                 maxSpeed = if (moving) max(next.maxSpeed, speed) else next.maxSpeed,
             )
@@ -301,6 +368,8 @@ class TrackingEngine private constructor(initial: EngineState) {
             movingSinceMs = null,
             slowSinceMs = null,
             fastSamples = 0,
+            fastSinceMs = null,
+            autoPausedAtMs = null,
         )
         return true
     }
@@ -313,9 +382,30 @@ class TrackingEngine private constructor(initial: EngineState) {
             status = if (s.lastCommitted == null) SessionStatus.ACQUIRING else SessionStatus.RECORDING,
             movingSinceMs = if (s.lastCommitted == null) null else nowMs,
             segment = s.segment + 1,
+            elevation = ElevationTracker.newSegment(s.elevation),
         )
         filter.reset()
         return true
+    }
+
+    /**
+     * Applies the auto-pause setting to the running session. Turning it off during an auto-pause
+     * starts the clock again at [nowMs]. Returns true when that changed the status.
+     */
+    fun setAutoPause(enabled: Boolean, nowMs: Long): Boolean {
+        val s = state
+        if (s.autoPause == enabled) return false
+        val resumes = !enabled && s.status == SessionStatus.AUTO_PAUSED
+        state = s.copy(
+            autoPause = enabled,
+            status = if (resumes) SessionStatus.RECORDING else s.status,
+            movingSinceMs = if (resumes) nowMs else s.movingSinceMs,
+            slowSinceMs = null,
+            fastSamples = 0,
+            fastSinceMs = null,
+            autoPausedAtMs = null,
+        )
+        return resumes
     }
 
     fun finish(nowMs: Long): FinishedTrack {
@@ -326,8 +416,9 @@ class TrackingEngine private constructor(initial: EngineState) {
             movingSinceMs = null,
         )
         state = s
-        val splitState = SplitTracker.update(s.splitState, s.distance, moving, s.elevation.smoothed, null)
-        return FinishedTrack(s, nowMs, moving, SplitTracker.finish(splitState, s.elevation.smoothed))
+        val altitude = s.elevation.smoothed ?: s.lastCommitted?.altitude
+        val splitState = SplitTracker.update(s.splitState, s.distance, moving, altitude, null)
+        return FinishedTrack(s, nowMs, moving, SplitTracker.finish(splitState, altitude))
     }
 
     fun snapshot(nowMs: Long, simulated: Boolean = false): LiveSession {
@@ -339,16 +430,41 @@ class TrackingEngine private constructor(initial: EngineState) {
             movingTimeMs = movingTime(nowMs),
             elapsedMs = max(0, nowMs - s.startTimeMs),
             distanceMeters = s.distance,
-            currentSpeed = if (s.status == SessionStatus.RECORDING) s.currentSpeed else 0.0,
+            currentSpeed = if (s.status == SessionStatus.RECORDING && isFresh(s.speedAtMs, nowMs)) s.currentSpeed else 0.0,
             elevationGain = s.elevation.gain,
             altitude = s.elevation.smoothed,
             heartRate = s.freshHeartRate(nowMs),
             cadence = s.freshCadence(nowMs)?.takeIf { s.status == SessionStatus.RECORDING },
-            gpsAccuracy = s.lastAccuracy,
+            gpsAccuracy = s.lastAccuracy.takeIf { isFresh(s.accuracyAtMs, nowMs) },
             splits = s.splitState.splits,
             lastPoint = s.lastCommitted?.let { LatLng(it.latitude, it.longitude) },
             simulated = simulated,
         )
+    }
+
+    /** After [GPS_LOST_MS] without a fix, the last speed and accuracy say nothing about now. */
+    private fun isFresh(atMs: Long?, nowMs: Long) = atMs != null && nowMs - atMs <= GPS_LOST_MS
+
+    /**
+     * Speed from positions, for fixes without Doppler. The filter's own estimate is noisy enough to
+     * look like walking while standing; once no point was committed for a while, the net speed since
+     * the last one is the better witness. A re-seeded filter has no velocity yet: the previous
+     * estimate stands.
+     */
+    private fun positionSpeed(s: EngineState, result: KalmanLocationFilter.Result.Accepted, step: Double, timeMs: Long): Double {
+        val filtered = if (result.reseeded) s.currentSpeed else result.speed
+        val gapMs = timeMs - (s.lastCommitted?.timeMs ?: timeMs)
+        return if (s.status == SessionStatus.RECORDING && gapMs >= MAX_POINT_GAP_MS) min(filtered, step / (gapMs / 1000.0)) else filtered
+    }
+
+    private fun withoutZigZag(step: Double, dopplerMeters: Double?): Double =
+        if (dopplerMeters == null) step else min(step, max(dopplerMeters * DOPPLER_MARGIN, step * MIN_STEP_SHARE))
+
+    /** When an auto-paused athlete set off, seen from the first fast fix at [fastMs]. */
+    private fun setOffTime(lastSlowMs: Long?, fastMs: Long, step: Double, speed: Double): Long {
+        val gap = fastMs - (lastSlowMs ?: return fastMs)
+        // After a long silence the ground covered says more than the middle of the gap.
+        return if (gap <= MAX_SET_OFF_GAP_MS) fastMs - gap / 2 else fastMs - min(gap, (step / speed * 1000).toLong())
     }
 
     private fun movingTimeOf(s: EngineState, nowMs: Long): Long =

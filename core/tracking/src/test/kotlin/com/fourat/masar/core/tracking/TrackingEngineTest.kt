@@ -92,6 +92,23 @@ class TrackingEngineTest {
         assertThat(restored.finish(end).movingTimeMs).isWithin(30_000).of(reference.finish(end).movingTimeMs)
     }
 
+    @Test fun `an auto-pause that outlived a long process death adds no moving time for it`() {
+        val proj = LocalProjection(36.83, 10.23)
+        fun fix(t: Long, east: Double, speed: Float) = LocationSample(t, proj.toLat(0.0), proj.toLon(east), 4f, speed = speed)
+        val first = TrackingEngine.start(Sport.RUN, t0, true, 1000.0)
+        for (i in 0..60) first.onLocation(fix(t0 + i * 1000L, i * 3.0, 3f))
+        for (i in 61..90) first.onLocation(fix(t0 + i * 1000L, 180.0, 0f))
+        assertThat(first.state.status).isEqualTo(SessionStatus.AUTO_PAUSED)
+        val before = first.movingTime(t0 + 90_000)
+        val restored = TrackingEngine.restore(first.state, t0 + 90_000)
+
+        val back = t0 + 30 * 60_000L
+        for (i in 0..10) restored.onLocation(fix(back + i * 1000L, 2_700.0 + i * 3.0, 3f))
+
+        assertThat(restored.state.status).isEqualTo(SessionStatus.RECORDING)
+        assertThat(restored.movingTime(back + 10_000) - before).isAtMost(10_000)
+    }
+
     @Test fun `fixes older than the restored checkpoint are refused`() {
         val samples = RouteSimulator(noise = false, laps = 0.5).samples(t0).toList()
         val first = TrackingEngine.start(Sport.RUN, t0, false, 1000.0)

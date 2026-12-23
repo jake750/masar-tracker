@@ -1,5 +1,6 @@
 package com.fourat.masar.core.tracking
 
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sqrt
 
@@ -89,9 +90,7 @@ class KalmanLocationFilter(
         data class Rejected(val reason: RejectReason) : Result
     }
 
-    enum class RejectReason { INACCURATE, JUMP, OUT_OF_ORDER }
-
-    val isInitialised: Boolean get() = east != null
+    enum class RejectReason { INACCURATE, JUMP, OUT_OF_ORDER, INVALID }
 
     fun reset() {
         projection = null; east = null; north = null; consecutiveRejects = 0
@@ -103,6 +102,9 @@ class KalmanLocationFilter(
      * quieter sensor: near zero it acts as a zero-velocity update that pins a standing athlete.
      */
     fun process(timeMs: Long, lat: Double, lon: Double, accuracy: Float, dopplerSpeed: Float? = null): Result {
+        // One NaN would spread through the covariance and ruin every later estimate.
+        val valid = lat.isFinite() && lon.isFinite() && abs(lat) <= 90 && abs(lon) <= 180 && accuracy.isFinite() && accuracy >= 0
+        if (!valid) return Result.Rejected(RejectReason.INVALID)
         if (accuracy > maxAccuracy) return Result.Rejected(RejectReason.INACCURATE)
         val r = (max(accuracy.toDouble(), 3.0)).let { it * it }
         val proj = projection ?: LocalProjection(lat, lon).also { projection = it }

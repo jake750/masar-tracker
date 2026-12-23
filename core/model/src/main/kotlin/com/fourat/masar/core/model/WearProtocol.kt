@@ -13,9 +13,6 @@ object WearProtocol {
     /** Watch → phone: batched heart-rate samples measured on the wrist. */
     const val PATH_HEART_RATE = "/masar/heart-rate"
 
-    /** Watch → phone: a full workout recorded on the watch alone, sent as a ChannelClient stream. */
-    const val PATH_WATCH_WORKOUT = "/masar/watch-workout"
-
     /** Capability the phone app advertises so the watch can find it. */
     const val CAPABILITY_PHONE = "masar_phone"
 
