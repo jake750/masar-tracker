@@ -1,5 +1,7 @@
 package com.fourat.masar.core.map
 
+import android.content.ComponentCallbacks2
+import android.content.res.Configuration
 import android.graphics.Color as AColor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -37,6 +39,8 @@ import com.fourat.masar.core.designsystem.component.CircleIconButton
 import com.fourat.masar.core.designsystem.theme.MasarMotion
 import com.fourat.masar.core.designsystem.theme.MasarTheme
 import com.fourat.masar.core.model.LatLng
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -65,6 +69,10 @@ object MapStyles {
     const val LIGHT = "https://tiles.openfreemap.org/styles/liberty"
     const val DARK = "https://tiles.openfreemap.org/styles/dark"
 }
+
+/** A plain background, used when the online style cannot load, so the route itself still shows. */
+private fun offlineStyle(background: Int) =
+    """{"version":8,"sources":{},"layers":[{"id":"background","type":"background","paint":{"background-color":"${hex(Color(background))}"}}]}"""
 
 enum class CameraMode { FIT_ROUTE, FOLLOW }
 
@@ -104,6 +112,7 @@ fun RouteMap(
     remember { MapLibre.getInstance(context.applicationContext) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
+    var offline by remember(dark) { mutableStateOf(false) }
     // FOLLOW keeps the runner centred until they pan the map themselves; then it stays where
     // they put it and a button brings the camera back.
     var following by remember { mutableStateOf(true) }
@@ -130,27 +139,48 @@ fun RouteMap(
         }
     }
     DisposableEffect(lifecycle) {
+        var started = false
+        var resumed = false
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> mapView.onStart()
-                Lifecycle.Event.ON_RESUME -> mapView.onResume()
-                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
-                Lifecycle.Event.ON_STOP -> mapView.onStop()
+                Lifecycle.Event.ON_START -> { mapView.onStart(); started = true }
+                Lifecycle.Event.ON_RESUME -> { mapView.onResume(); resumed = true }
+                Lifecycle.Event.ON_PAUSE -> { mapView.onPause(); resumed = false }
+                Lifecycle.Event.ON_STOP -> { mapView.onStop(); started = false }
                 else -> Unit
             }
         }
+        val memory = object : ComponentCallbacks2 {
+            override fun onConfigurationChanged(newConfig: Configuration) = Unit
+
+            @Deprecated("Deprecated in Java")
+            override fun onLowMemory() = mapView.onLowMemory()
+            override fun onTrimMemory(level: Int) { if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) mapView.onLowMemory() }
+        }
+        // Adding the observer replays every event up to the current state, so nothing else is needed here.
         lifecycle.addObserver(observer)
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) mapView.onStart()
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) mapView.onResume()
+        context.registerComponentCallbacks(memory)
         onDispose {
             lifecycle.removeObserver(observer)
-            mapView.onPause(); mapView.onStop(); mapView.onDestroy()
+            context.unregisterComponentCallbacks(memory)
+            if (resumed) mapView.onPause()
+            if (started) mapView.onStop()
+            mapView.onDestroy()
         }
     }
-    LaunchedEffect(map, dark) {
+    // Keyed on the theme too: each theme has its own [offline], and the listener must set the current one.
+    DisposableEffect(mapView, dark) {
+        val failed = MapView.OnDidFailLoadingMapListener { offline = true }
+        mapView.addOnDidFailLoadingMapListener(failed)
+        onDispose { mapView.removeOnDidFailLoadingMapListener(failed) }
+    }
+    LaunchedEffect(map, dark, offline) {
         val m = map ?: return@LaunchedEffect
+        if (offline && style != null) return@LaunchedEffect
         style = null
-        m.setStyle(Style.Builder().fromUri(if (dark) MapStyles.DARK else MapStyles.LIGHT)) { s ->
+        val source = if (offline) Style.Builder().fromJson(offlineStyle(c.surfaceSunken.toArgb()))
+        else Style.Builder().fromUri(if (dark) MapStyles.DARK else MapStyles.LIGHT)
+        m.setStyle(source) { s ->
             s.addSource(GeoJsonSource(SRC_ROUTE))
             s.addSource(GeoJsonSource(SRC_ENDS))
             s.addLayer(
@@ -183,28 +213,32 @@ fun RouteMap(
     }
     LaunchedEffect(style, points, speeds, segments) {
         val s = style ?: return@LaunchedEffect
-        val geo = points.map { Point.fromLngLat(it.longitude, it.latitude) }
-        val pieces = routePieces(points, segments, speeds)
-        (s.getSource(SRC_ROUTE) as? GeoJsonSource)?.setGeoJson(
-            FeatureCollection.fromFeatures(
-                pieces.map { p ->
-                    Feature.fromGeometry(LineString.fromLngLats(geo.subList(p.from, p.to + 1))).apply {
-                        addStringProperty("color", hex(if (p.speedFraction == null) lineColor else lerp(slow, lineColor, p.speedFraction)))
-                    }
-                },
-            ),
-        )
-        val ends = buildList {
-            if (geo.isNotEmpty()) add(endFeature(geo.first(), slow.takeIf { cameraMode == CameraMode.FIT_ROUTE } ?: lineColor, 6.0))
-            if (geo.size >= 2) add(endFeature(geo.last(), if (cameraMode == CameraMode.FOLLOW) lineColor else Color(0xFF15181A), if (cameraMode == CameraMode.FOLLOW) 8.0 else 6.0))
+        // A long route is thousands of points: build the shapes off the main thread.
+        val (route, ends) = withContext(Dispatchers.Default) {
+            val geo = points.map { Point.fromLngLat(it.longitude, it.latitude) }
+            val pieces = routePieces(points, segments, speeds).map { p ->
+                Feature.fromGeometry(LineString.fromLngLats(geo.subList(p.from, p.to + 1))).apply {
+                    addStringProperty("color", hex(if (p.speedFraction == null) lineColor else lerp(slow, lineColor, p.speedFraction)))
+                }
+            }
+            val ends = buildList {
+                if (geo.isNotEmpty()) add(endFeature(geo.first(), slow.takeIf { cameraMode == CameraMode.FIT_ROUTE } ?: lineColor, 6.0))
+                if (geo.size >= 2) add(endFeature(geo.last(), if (cameraMode == CameraMode.FOLLOW) lineColor else Color(0xFF15181A), if (cameraMode == CameraMode.FOLLOW) 8.0 else 6.0))
+            }
+            FeatureCollection.fromFeatures(pieces) to FeatureCollection.fromFeatures(ends)
         }
-        (s.getSource(SRC_ENDS) as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(ends))
+        if (!s.isFullyLoaded) return@LaunchedEffect
+        (s.getSource(SRC_ROUTE) as? GeoJsonSource)?.setGeoJson(route)
+        (s.getSource(SRC_ENDS) as? GeoJsonSource)?.setGeoJson(ends)
     }
-    LaunchedEffect(map, points, following) {
+    // Before there is a route the map waits at [fallbackCenter], and moves there when the first
+    // position arrives, unless the user has already moved the map.
+    val waitingAt = fallbackCenter.takeIf { points.isEmpty() && following }
+    LaunchedEffect(map, points, following, waitingAt) {
         val m = map ?: return@LaunchedEffect
         when {
-            points.isEmpty() && fallbackCenter != null ->
-                m.cameraPosition = CameraPosition.Builder().target(MlLatLng(fallbackCenter.latitude, fallbackCenter.longitude)).zoom(15.5).build()
+            waitingAt != null ->
+                m.cameraPosition = CameraPosition.Builder().target(MlLatLng(waitingAt.latitude, waitingAt.longitude)).zoom(15.5).build()
             points.isEmpty() -> Unit
             cameraMode == CameraMode.FOLLOW && !following -> Unit
             cameraMode == CameraMode.FOLLOW || points.size < 2 -> {
