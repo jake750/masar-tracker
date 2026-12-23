@@ -1,7 +1,9 @@
 package com.fourat.masar.feature.record.service
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import com.fourat.masar.core.data.session.LiveSessionBus
 import com.fourat.masar.core.data.session.SessionCommands
@@ -59,7 +61,10 @@ class TrackingController @Inject constructor(
     /** Re-attaches to a session that survived process death. */
     fun restore() = startService(TrackingService.ACTION_RESTORE)
 
-    override fun pause() { if (bus.state.value.status == SessionStatus.RECORDING || bus.state.value.status == SessionStatus.AUTO_PAUSED) _commands.tryEmit(Command.Pause) }
+    override fun pause() {
+        val status = bus.state.value.status
+        if (status == SessionStatus.ACQUIRING || status == SessionStatus.RECORDING || status == SessionStatus.AUTO_PAUSED) _commands.tryEmit(Command.Pause)
+    }
     override fun resume() { _commands.tryEmit(Command.Resume) }
     override fun finish() { _commands.tryEmit(Command.Finish) }
     override fun discard() { _commands.tryEmit(Command.Discard) }
@@ -67,6 +72,9 @@ class TrackingController @Inject constructor(
 
     private fun startService(action: String, extras: Intent.() -> Unit = {}): Boolean = try {
         lastStartError = null
+        // A location service cannot come to the foreground without the permission, and Android
+        // crashes an app whose foreground service stops before it gets there.
+        if (!hasLocationPermission()) throw SecurityException("Location permission is missing")
         ContextCompat.startForegroundService(context, Intent(context, TrackingService::class.java).setAction(action).apply(extras))
         true
     } catch (e: Exception) {
@@ -75,6 +83,9 @@ class TrackingController @Inject constructor(
         lastStartError = e
         false
     }
+
+    private fun hasLocationPermission() = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        .any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
 }
 
 @Module

@@ -18,11 +18,13 @@ import com.fourat.masar.feature.record.location.FusedLocationSource
 import com.fourat.masar.feature.record.service.TrackingController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -43,6 +45,7 @@ class RecordViewModel @Inject constructor(
     val settings: StateFlow<UserSettings> = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, UserSettings())
     val route: StateFlow<List<LatLng>> = store.observePoints()
         .map { pts -> pts.map { LatLng(it.latitude, it.longitude) }.thin(1_500) }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _preview = MutableStateFlow(GpsPreview())
@@ -50,6 +53,8 @@ class RecordViewModel @Inject constructor(
     private var previewJob: Job? = null
 
     val demoStart: LatLng = RouteSimulator.DEMO_ROUTE.first()
+
+    init { bus.forgetSaved() }
 
     /** Warm up GPS on the start screen so the signal pill is honest and the start is instant. */
     fun startPreview() {
@@ -77,16 +82,23 @@ class RecordViewModel @Inject constructor(
      * so without this a Discard (or "too short") would land back on the start screen and start a
      * new recording at once. Survives process death through the saved state.
      */
-    fun autoStartOnce() {
+    fun autoStartOnce(sport: Sport?) {
         if (savedState.get<Boolean>(KEY_AUTO_STARTED) == true) return
         savedState[KEY_AUTO_STARTED] = true
-        startFromSaved()
+        startFromSaved(sport)
     }
 
-    /** Widget / deep-link start: reads the stored settings, not the possibly not-yet-loaded state. */
-    fun startFromSaved() {
+    /**
+     * Widget / watch start: reads the stored settings, not the possibly not-yet-loaded state.
+     * The sport chosen on the watch wins over the last one used on the phone.
+     */
+    private fun startFromSaved(sport: Sport?) {
         stopPreview()
-        viewModelScope.launch { val s = settingsRepo.current(); controller.start(s.lastSport, s.simulateGps) }
+        viewModelScope.launch {
+            val s = settingsRepo.current()
+            sport?.let { settingsRepo.setLastSport(it) }
+            controller.start(sport ?: s.lastSport, s.simulateGps)
+        }
     }
 
     fun pause() = controller.pause()

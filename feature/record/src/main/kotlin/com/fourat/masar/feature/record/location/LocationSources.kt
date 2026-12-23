@@ -35,6 +35,9 @@ interface LocationSource {
     /** The clock the samples are stamped with. */
     fun now(): Long
     fun updates(request: SamplingRequest): Flow<LocationSample>
+
+    /** Asks for the fixes the chip is still holding back (see [SamplingRequest.maxDelayMs]). */
+    suspend fun flush() = Unit
 }
 
 /**
@@ -86,6 +89,8 @@ class FusedLocationSource @Inject constructor(@ApplicationContext private val co
         withMslAltitude(location)
         location.toSample(clock)
     }.flowOn(Dispatchers.Default)
+
+    override suspend fun flush() { runCatching { client.flushLocations().await() } }
 
     private val altitudeConverter by lazy { if (Build.VERSION.SDK_INT >= 34) AltitudeConverter() else null }
 

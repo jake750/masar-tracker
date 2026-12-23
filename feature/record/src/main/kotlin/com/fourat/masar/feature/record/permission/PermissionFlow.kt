@@ -30,10 +30,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.BatteryChargingFull
-import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material3.Icon
@@ -52,10 +54,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -110,7 +117,7 @@ object RecordPermissions {
     fun appSettings(context: Context) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
 
     @SuppressLint("BatteryLife") // a fitness tracker is an accepted use case for this exemption
-    fun batteryExemption(context: Context) = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
+    fun batteryExemption(context: Context) = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${context.packageName}".toUri())
 }
 
 private fun Context.findActivity(): Activity? = when (this) {
@@ -153,12 +160,13 @@ fun PermissionFlow(
         refresh++
     }
     val activityLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh++ }
+    val forward = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
 
     AnimatedContent(
         targetState = step,
         transitionSpec = {
-            (slideInHorizontally(MasarMotion.bounceOffset) { it / 3 } + fadeIn() + scaleIn(initialScale = 0.96f))
-                .togetherWith(slideOutHorizontally(MasarMotion.exit()) { -it / 4 } + fadeOut(MasarMotion.exit()))
+            (slideInHorizontally(MasarMotion.bounceOffset) { it / 3 * forward } + fadeIn() + scaleIn(initialScale = 0.96f))
+                .togetherWith(slideOutHorizontally(MasarMotion.exit()) { -it / 4 * forward } + fadeOut(MasarMotion.exit()))
         },
         modifier = modifier,
         label = "perm",
@@ -174,7 +182,7 @@ fun PermissionFlow(
         val (icon, title, body) = when (s) {
             PermissionStep.LOCATION -> Triple(Icons.Rounded.LocationOn, R.string.perm_title_location, R.string.perm_body_location)
             PermissionStep.NOTIFICATIONS -> Triple(Icons.Rounded.NotificationsActive, R.string.perm_title_notifications, R.string.perm_body_notifications)
-            PermissionStep.ACTIVITY -> Triple(Icons.Rounded.DirectionsWalk, R.string.perm_title_activity, R.string.perm_body_activity)
+            PermissionStep.ACTIVITY -> Triple(Icons.AutoMirrored.Rounded.DirectionsWalk, R.string.perm_title_activity, R.string.perm_body_activity)
             PermissionStep.BATTERY -> Triple(Icons.Rounded.BatteryChargingFull, R.string.perm_title_battery, R.string.perm_body_battery)
         }
         // Android 12+ lets people grant only approximate location; Masar cannot measure a run
@@ -224,12 +232,13 @@ private fun PermissionCard(
     onSecondary: () -> Unit,
 ) {
     val c = MasarTheme.colors
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
+    // Scrolls when large text makes the card taller than the screen, or "Allow" is out of reach.
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp)) {
         Box(Modifier.size(64.dp).clip(CircleShape).background(c.accent), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = c.onAccent, modifier = Modifier.size(32.dp))
         }
         Spacer(Modifier.height(20.dp))
-        Text(title, style = MaterialTheme.typography.headlineSmall, color = c.onBackground)
+        Text(title, style = MaterialTheme.typography.headlineSmall, color = c.onBackground, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(8.dp))
         Text(body, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceMuted)
         if (footnote != null) {

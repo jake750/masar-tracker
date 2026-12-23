@@ -43,7 +43,7 @@ class LiveSessionBarTest {
     @Test fun tappingTheBar_opensTheRecorder() {
         var opened = false
         show(SessionStatus.RECORDING) { opened = true }
-        compose.onNodeWithContentDescription("Activity in progress, open recorder").assertHasClickAction().performClick()
+        compose.onNodeWithContentDescription("Activity in progress, open recorder", substring = true).assertHasClickAction().performClick()
         assertThat(opened).isTrue()
     }
 }

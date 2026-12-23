@@ -46,12 +46,14 @@ import dagger.hilt.android.AndroidEntryPoint
 import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Records an activity with the screen off.
@@ -136,7 +138,17 @@ class TrackingService : LifecycleService() {
             },
         )
         lifecycleScope.launch { controller.commands.collect(::onCommand) }
-        lifecycleScope.launch { settingsRepo.settings.collect { settings = it } }
+        lifecycleScope.launch { settingsRepo.settings.collect(::onSettings) }
+    }
+
+    /** A setting changed while recording (auto-pause, GPS mode, spoken splits) applies at once. */
+    private fun onSettings(new: UserSettings) {
+        settings = new
+        val e = engine ?: return
+        if (finishing) return
+        if (new.announceSplits) announcer.prepare()
+        val now = source?.now() ?: return
+        if (e.setAutoPause(new.autoPause, now)) afterStatusChange(now) else renegotiateSampling()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -191,6 +203,7 @@ class TrackingService : LifecycleService() {
         if (started) return
         started = true
         finishing = false
+        store.discard()
         settings = settingsRepo.current()
         simulated = simulateOverride ?: settings.simulateGps
         settingsRepo.setLastSport(sport)
@@ -235,6 +248,7 @@ class TrackingService : LifecycleService() {
      * long stopped. It is saved as it was at its last checkpoint, and the user is told.
      */
     private suspend fun finalizeSaved(saved: ActiveSessionStore.Saved) {
+        settings = settingsRepo.current() // the calorie estimate needs the real weight
         val alive = aliveAt(saved)
         val done = TrackingEngine.restore(saved.state, alive).finish(alive)
         val points = store.activePoints()
@@ -249,17 +263,18 @@ class TrackingService : LifecycleService() {
     private fun aliveAt(saved: ActiveSessionStore.Saved): Long = maxOf(saved.updatedAtMs, saved.state.lastCommitted?.timeMs ?: 0L)
 
     private fun begin() {
-        acquireWakeLock()
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED || Build.VERSION.SDK_INT < 29) {
-            cadence.start()
-        }
+        updateWakeLock()
+        // Steps mean nothing on a bike: leave the sensor off.
+        val mayCountSteps = Build.VERSION.SDK_INT < 29 ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
+        if (engine?.sport != Sport.RIDE && mayCountSteps) cadence.start()
         if (settings.announceSplits) announcer.prepare()
         renegotiateSampling()
         tickJob?.cancel()
         tickJob = lifecycleScope.launch { tickLoop() }
     }
 
-    /** Publishes a snapshot every second; checkpoints every 5 s; refreshes the notification on change. */
+    /** Publishes a snapshot every second; checkpoints every 5 s (every minute while paused); refreshes the notification on change. */
     private suspend fun tickLoop() {
         var n = 0
         while (lifecycleScope.isActive && !finishing) {
@@ -267,8 +282,8 @@ class TrackingService : LifecycleService() {
             val now = source?.now() ?: System.currentTimeMillis()
             feedSensors(e, n, now)
             publish(now)
-            if (n % 5 == 0) checkpoint(now)
-            if (n > 0 && n % 3_600 == 0) acquireWakeLock() // re-arms the bounded wake lock each hour
+            if (n % (if (e.state.status == SessionStatus.PAUSED) 60 else 5) == 0) checkpoint(now)
+            if (n > 0 && n % 3_600 == 0) updateWakeLock() // re-arms the bounded wake lock each hour
             n++
             delay(1_000)
         }
@@ -331,13 +346,15 @@ class TrackingService : LifecycleService() {
             screenOn = screenOn, liveFeedback = settings.announceSplits,
         )
         if (req == currentRequest && locationJob?.isActive == true) return
+        val batching = isBatching()
         currentRequest = req
-        locationJob?.cancel()
+        val previous = locationJob
         locationJob = lifecycleScope.launch {
+            // Dropping a batching request also drops what it holds back: collect that first.
+            try { if (batching) drain(src) } finally { previous?.cancel() }
             src.updates(req).collect { sample ->
                 val eng = engine ?: return@collect
-                if (finishing) return@collect
-                val update = eng.onLocation(sample)
+                val update = eng.onLocation(sample) // ignored by the engine once finished
                 update.committed?.let { store.appendPoint(it) }
                 update.newSplit?.let { announcer.announce(it, eng.sport, settings.units, settings.announceSplits) }
                 if (update.statusChanged != null) {
@@ -349,12 +366,24 @@ class TrackingService : LifecycleService() {
         }
     }
 
+    /** The chip may be holding back up to 15 s of fixes (screen off, no spoken splits). */
+    private fun isBatching() = (currentRequest?.maxDelayMs ?: 0) > 0 && locationJob?.isActive == true
+
+    /** Fetches the fixes held back and gives them time to pass through the flow into the engine. */
+    private suspend fun drain(src: LocationSource) {
+        withTimeoutOrNull(FLUSH_TIMEOUT_MS) { src.flush() }
+        delay(FLUSH_SETTLE_MS)
+    }
+
     private fun onCommand(cmd: Command) {
         val e = engine ?: return
         if (finishing) return
         val now = source?.now() ?: System.currentTimeMillis()
         when (cmd) {
-            Command.Pause -> if (e.pause(now)) afterStatusChange(now)
+            Command.Pause -> lifecycleScope.launch {
+                if (isBatching()) source?.let { drain(it) }
+                if (!finishing && e.pause(now)) afterStatusChange(now)
+            }
             Command.Resume -> if (e.resume(now)) afterStatusChange(now)
             Command.Finish -> {
                 finishing = true // set before any suspension: a second Finish (watch + phone) is ignored
@@ -375,7 +404,10 @@ class TrackingService : LifecycleService() {
 
     private fun afterStatusChange(now: Long) {
         publish(now, force = true)
-        lifecycleScope.launch { checkpoint(now) }
+        lifecycleScope.launch {
+            checkpoint(now)
+            updateWakeLock()
+        }
         renegotiateSampling()
     }
 
@@ -387,6 +419,7 @@ class TrackingService : LifecycleService() {
     }
 
     private suspend fun finish(e: TrackingEngine, now: Long) {
+        if (isBatching()) source?.let { drain(it) }
         stopJobs()
         val done = e.finish(now)
         val points = store.activePoints()
@@ -399,7 +432,9 @@ class TrackingService : LifecycleService() {
 
     private suspend fun save(done: FinishedTrack, points: List<TrackPoint>, simulated: Boolean): Pair<Long, List<com.fourat.masar.core.model.RecordKind>> {
         val st = done.state
-        val latLngs = points.map { LatLng(it.latitude, it.longitude) }
+        val thumbnail = withContext(Dispatchers.Default) {
+            Polyline.encode(Polyline.simplify(points.map { LatLng(it.latitude, it.longitude) }, 4.0, MAX_THUMBNAIL_POINTS))
+        }
         val hour = Instant.ofEpochMilli(st.startTimeMs).atZone(ZoneId.systemDefault()).hour
         val workout = Workout(
             sport = st.sport,
@@ -415,11 +450,11 @@ class TrackingService : LifecycleService() {
             maxHeartRate = st.hrMax,
             averageCadence = if (st.cadenceCount > 0) (st.cadenceSum / st.cadenceCount).toInt() else null,
             calories = Calories.estimate(st.sport, done.movingTimeMs, st.distance, settings.weightKg),
-            polyline = Polyline.encode(Polyline.simplify(latLngs, 4.0)),
+            polyline = thumbnail,
             splits = done.splits,
             source = if (simulated) WorkoutSource.SIMULATED else WorkoutSource.PHONE,
         )
-        val result = workouts.saveFinished(workout)
+        val result = workouts.saveFinished(workout, points)
         if (!simulated) HealthConnectSyncWorker.enqueue(this)
         return result
     }
@@ -449,6 +484,12 @@ class TrackingService : LifecycleService() {
         stopSelf()
     }
 
+    /** A manual pause ignores every fix, so the phone may sleep until Resume. */
+    private fun updateWakeLock() {
+        val status = engine?.state?.status ?: return
+        if (status == SessionStatus.PAUSED) releaseWakeLock() else acquireWakeLock()
+    }
+
     private fun acquireWakeLock() {
         // GPS callbacks wake the CPU on their own; the lock keeps our maths and DB writes from
         // being deferred by aggressive OEM schedulers. Bounded (and re-armed hourly by the tick
@@ -473,6 +514,9 @@ class TrackingService : LifecycleService() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(systemReceiver) }
+        // Destroyed by the system mid-session: the checkpoint is safe, but nothing is recording any
+        // more, so no screen may go on saying it is.
+        if (started && !finishing) bus.publish(LiveSession())
         cadence.stop()
         announcer.release()
         releaseWakeLock()
@@ -489,10 +533,10 @@ class TrackingService : LifecycleService() {
         const val EXTRA_SIM_SPEED = "sim_speed"
 
         private const val NOTIFY_MIN_INTERVAL_MS = 5_000L
+        private const val FLUSH_TIMEOUT_MS = 1_000L
+        private const val FLUSH_SETTLE_MS = 200L
 
-        /** Called at app start: if a session survived process death, re-attach to it. */
-        suspend fun restoreIfNeeded(store: ActiveSessionStore, controller: TrackingController) {
-            if (store.load() != null) controller.restore()
-        }
+        /** Plenty for a list thumbnail; a ten-hour ride would otherwise carry thousands. */
+        private const val MAX_THUMBNAIL_POINTS = 400
     }
 }
