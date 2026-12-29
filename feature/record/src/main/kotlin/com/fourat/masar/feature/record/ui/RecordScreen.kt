@@ -97,6 +97,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.fourat.masar.core.data.session.SavedSession
 import com.fourat.masar.core.designsystem.R as DsR
 import com.fourat.masar.core.designsystem.component.ButtonTone
 import com.fourat.masar.core.designsystem.component.CircleIconButton
@@ -146,21 +147,48 @@ fun RecordScreen(
     val live by vm.live.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val saved by vm.saved.collectAsStateWithLifecycle()
+    RecorderStage(
+        live, saved,
+        onSaved = { onSaved(it.workoutId); vm.consumeSaved() },
+        preStart = { PreStart(vm, settings.lastSport, settings.simulateGps, settings.autoPause, autoStart, autoStartSport, onClose) },
+        recording = { LiveRecording(vm, it, settings.units, onClose) },
+    )
+}
+
+/**
+ * The start screen, or the activity being recorded. The session is emptied the moment it ends, but
+ * its screen is still there: until the finished activity has opened (or the start screen has come
+ * back, after a discard) it goes on showing the last numbers, not zeros.
+ */
+@Composable
+internal fun RecorderStage(
+    live: LiveSession,
+    saved: SavedSession?,
+    onSaved: (SavedSession) -> Unit,
+    preStart: @Composable () -> Unit,
+    recording: @Composable (LiveSession) -> Unit,
+) {
+    val last = remember { LastSession() }
+    if (live.isActive) last.session = live
+    val shown = last.session ?: live
+    // Set once and kept: [saved] is cleared as soon as it is read, while this screen is still leaving.
+    var finished by remember { mutableStateOf(false) }
     LaunchedEffect(saved) {
-        saved?.let { onSaved(it.workoutId); vm.consumeSaved() }
+        saved?.let { finished = true; onSaved(it) }
     }
-    val idle = !live.isActive
+    val leaving = (finished || saved != null) && last.session != null
     Box(Modifier.fillMaxSize().background(MasarTheme.colors.background)) {
         AnimatedContent(
-            targetState = idle,
+            targetState = !live.isActive && !leaving,
             transitionSpec = { fadeIn(MasarMotion.gentle()) togetherWith fadeOut(MasarMotion.exit()) },
             label = "record-mode",
         ) { isIdle ->
-            if (isIdle) PreStart(vm, settings.lastSport, settings.simulateGps, settings.autoPause, autoStart, autoStartSport, onClose)
-            else LiveRecording(vm, live, settings.units, onClose)
+            if (isIdle) preStart() else recording(shown)
         }
     }
 }
+
+private class LastSession { var session: LiveSession? = null }
 
 // ---------------------------------------------------------------- Pre-start
 

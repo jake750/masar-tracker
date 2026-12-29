@@ -50,6 +50,7 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng as MlLatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
@@ -146,7 +147,10 @@ fun RouteMap(
     val styles = remember { MapStyleStore(File(context.applicationContext.filesDir, "map-styles")) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mapView = remember {
-        MapView(context).apply {
+        // Until the first style is drawn MapLibre covers the map with a colour of its own, a light
+        // one: in the dark theme every map opened with a flash.
+        val options = MapLibreMapOptions.createFromAttributes(context).foregroundLoadColor(c.surfaceSunken.toArgb())
+        MapView(context, options).apply {
             onCreate(null)
             getMapAsync { m ->
                 m.uiSettings.apply {
