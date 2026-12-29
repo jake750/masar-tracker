@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -242,7 +243,7 @@ fun WorkoutRow(w: Workout, modifier: Modifier = Modifier, onClick: () -> Unit) {
 @Composable
 private fun StatInline(value: String, unit: String?, spoken: String = value) {
     Row(verticalAlignment = Alignment.Bottom) {
-        Text(value, style = MasarTheme.type.metricS, color = MasarTheme.colors.onBackground, modifier = Modifier.semantics { contentDescription = spoken })
+        Text(value, style = MasarTheme.type.metricS.copy(textDirection = TextDirection.Ltr), color = MasarTheme.colors.onBackground, modifier = Modifier.semantics { contentDescription = spoken })
         if (unit != null) {
             Spacer(Modifier.width(2.dp))
             Text(unit, style = MaterialTheme.typography.labelSmall, color = MasarTheme.colors.onSurfaceMuted, modifier = Modifier.padding(bottom = 2.dp))
