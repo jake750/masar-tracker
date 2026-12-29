@@ -50,6 +50,10 @@
     <string name="chart_hr_desc">Heart rate between %1$s and %2$s bpm</string>
     <string name="fastest">Fastest</string>
     <string name="no_route">No GPS route for this activity</string>
+    <string name="gap_uncounted">Dashed line: not recorded, so not part of the distance.</string>
+    <string name="gap_straight">Dashed line: GPS was lost there. The distance counts the straight line, so the real way may be longer.</string>
+    <string name="gap_both">Dashed lines: not recorded. Where GPS was lost, the straight line is counted; across a pause, nothing is.</string>
+    <string name="waited_note">%1$s passed before the first GPS fix. It counts as time, but not in the average.</string>
     <string name="record_run_1k">Fastest 1 km</string>
     <string name="record_run_5k">Fastest 5K</string>
     <string name="record_run_10k">Fastest 10K</string>

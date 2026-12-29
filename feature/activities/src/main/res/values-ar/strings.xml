@@ -62,6 +62,10 @@
     <string name="chart_hr_desc">النبض بين %1$s و%2$s نبضة في الدقيقة</string>
     <string name="fastest">الأسرع</string>
     <string name="no_route">لا يوجد مسار GPS لهذا النشاط</string>
+    <string name="gap_uncounted">الخط المتقطّع: جزء لم يُسجَّل، ولا يدخل في المسافة.</string>
+    <string name="gap_straight">الخط المتقطّع: انقطعت إشارة GPS هناك، فحُسبت المسافة خطًا مستقيمًا، وقد يكون الطريق الفعلي أطول.</string>
+    <string name="gap_both">الخطوط المتقطّعة: أجزاء لم تُسجَّل. يُحسب الخط المستقيم حيث انقطعت إشارة GPS، ولا يُحسب شيء عبر الإيقاف المؤقت.</string>
+    <string name="waited_note">مرّ %1$s قبل أول إشارة GPS، وهو محسوب في الوقت لا في المتوسط.</string>
     <string name="record_run_1k">أسرع 1 كم</string>
     <string name="record_run_5k">أسرع 5 كم</string>
     <string name="record_run_10k">أسرع 10 كم</string>

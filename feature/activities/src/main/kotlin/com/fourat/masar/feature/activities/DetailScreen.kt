@@ -103,6 +103,9 @@ import com.fourat.masar.core.model.TrackPoint
 import com.fourat.masar.core.model.UnitSystem
 import com.fourat.masar.core.model.Workout
 import com.fourat.masar.core.model.WorkoutSource
+import com.fourat.masar.core.tracking.TrackGaps
+import com.fourat.masar.core.tracking.trackGaps
+import com.fourat.masar.core.tracking.trackRuns
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.ZoneId
@@ -203,10 +206,11 @@ fun DetailScreen(onBack: () -> Unit, celebrate: Boolean = false, vm: DetailViewM
     }
     val points = state.points.orEmpty()
     // A ten-hour ride has 36,000 points; the map needs far fewer to draw the same line.
-    val route = remember(points) { points.thin(MAX_MAP_POINTS) }
-    val latLngs = remember(route) { route.map { LatLng(it.latitude, it.longitude) } }
-    val speeds = remember(route) { route.map { it.speed } }
-    val segments = remember(route) { route.map { it.segment } }
+    val route = remember(points) { points.zip(trackRuns(points)).thin(MAX_MAP_POINTS) }
+    val latLngs = remember(route) { route.map { (p, _) -> LatLng(p.latitude, p.longitude) } }
+    val speeds = remember(route) { route.map { (p, _) -> p.speed } }
+    val runs = remember(route) { route.map { it.second } }
+    val gaps = remember(points) { trackGaps(points) }
     val shareLabel = stringResource(R.string.export_gpx)
     val exportFailed = stringResource(if (state.points?.isEmpty() == true) R.string.no_route else R.string.export_failed)
 
@@ -221,7 +225,7 @@ fun DetailScreen(onBack: () -> Unit, celebrate: Boolean = false, vm: DetailViewM
         Column(Modifier.fillMaxSize().verticalScroll(scroll).navigationBarsPadding().testTag("detail")) {
             Box(Modifier.fillMaxWidth().height(360.dp)) {
                 if (latLngs.size >= 2) {
-                    RouteMap(latLngs, Modifier.fillMaxSize(), speeds = speeds, segments = segments, interactive = false, edgePadding = 72.dp)
+                    RouteMap(latLngs, Modifier.fillMaxSize(), speeds = speeds, segments = runs, interactive = false, edgePadding = 72.dp)
                 } else {
                     Box(Modifier.fillMaxSize().background(c.surfaceSunken), contentAlignment = Alignment.Center) {
                         if (state.points != null) Text(stringResource(R.string.no_route), color = c.onSurfaceMuted, style = MaterialTheme.typography.bodyMedium)
@@ -237,6 +241,7 @@ fun DetailScreen(onBack: () -> Unit, celebrate: Boolean = false, vm: DetailViewM
                 }
                 Spacer(Modifier.height(16.dp))
                 StatsGrid(w, units)
+                RecordingNotes(w, gaps, hasTrack = points.isNotEmpty())
                 if (w.splits.isNotEmpty()) {
                     Spacer(Modifier.height(24.dp))
                     val length = splitLength(w.splits, units)
@@ -405,6 +410,25 @@ private fun RecordsBanner(records: List<PersonalRecord>, units: UnitSystem, cele
         }
     }
 }
+
+/** Where the numbers and the drawn line are less than what really happened, say so. */
+@Composable
+private fun RecordingNotes(w: Workout, gaps: TrackGaps, hasTrack: Boolean) {
+    val notes = buildList {
+        when {
+            gaps.straight && gaps.uncounted -> add(stringResource(R.string.gap_both))
+            gaps.straight -> add(stringResource(R.string.gap_straight))
+            gaps.uncounted -> add(stringResource(R.string.gap_uncounted))
+        }
+        if (hasTrack && w.waitedMs >= WORTH_A_NOTE_MS) add(stringResource(R.string.waited_note, Formatters.duration(w.waitedMs)))
+    }
+    notes.forEach {
+        Text(it, style = MaterialTheme.typography.bodySmall, color = MasarTheme.colors.onSurfaceMuted, modifier = Modifier.padding(top = 12.dp).testTag("recording-note"))
+    }
+}
+
+/** A shorter wait for the first fix changes no number anyone would notice. */
+private const val WORTH_A_NOTE_MS = 10_000L
 
 @Composable
 private fun StatsGrid(w: Workout, units: UnitSystem) {

@@ -67,6 +67,7 @@ import com.fourat.masar.core.designsystem.theme.MasarTheme
 import com.fourat.masar.core.map.RouteThumbnail
 import com.fourat.masar.core.model.Sport
 import com.fourat.masar.core.model.Workout
+import com.fourat.masar.core.model.WorkoutSource
 import com.fourat.masar.core.tracking.Polyline
 import com.fourat.masar.core.tracking.RouteSimulator
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -215,7 +216,17 @@ fun WorkoutRow(w: Workout, modifier: Modifier = Modifier, onClick: () -> Unit) {
                     Spacer(Modifier.width(4.dp))
                     Text(date, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Text(w.title, style = MaterialTheme.typography.titleMedium, color = c.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(w.title, style = MaterialTheme.typography.titleMedium, color = c.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    // Versions up to 1.2 could record a made-up route by mistake: it must not pass for a real one.
+                    if (w.source == WorkoutSource.SIMULATED) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            stringResource(R.string.simulated_badge), style = MaterialTheme.typography.labelSmall, color = c.background, maxLines = 1,
+                            modifier = Modifier.clip(CircleShape).background(c.danger).padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                }
                 Spacer(Modifier.height(4.dp))
                 // Wraps instead of cutting the pace off when the phone's text is set large.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
