@@ -30,6 +30,13 @@ class RoutePiecesTest {
         assertThat(fastEnd).isGreaterThan(slowEnd)
     }
 
+    @Test fun `each gap joins the two points around it`() {
+        assertThat(routeGaps(points, segments)).containsExactly(first.lastIndex)
+        assertThat(routeGaps(first, List(first.size) { 0 })).isEmpty()
+        assertThat(routeGaps(points, null)).isEmpty()
+        assertThat(routeGaps(emptyList(), emptyList())).isEmpty()
+    }
+
     @Test fun `a route without segments or speeds is one piece`() {
         assertThat(routePieces(first, null, null)).containsExactly(RoutePiece(0, first.lastIndex, null))
         assertThat(routePieces(first.take(1), null, null)).isEmpty()

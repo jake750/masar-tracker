@@ -44,6 +44,12 @@ internal fun routePieces(points: List<LatLng>, segments: List<Int>?, speeds: Lis
     return out
 }
 
+/** The points after which the way was not recorded: each is joined to the next one by a dashed line. */
+internal fun routeGaps(points: List<LatLng>, segments: List<Int>?): List<Int> {
+    val seg = segments?.takeIf { it.size == points.size } ?: return emptyList()
+    return (0 until points.lastIndex).filter { seg[it] != seg[it + 1] }
+}
+
 /** Length of the drawn line in metres (gaps between segments excluded); used by tests. */
 internal fun drawnLength(points: List<LatLng>, pieces: List<RoutePiece>): Double = pieces.sumOf { p ->
     (p.from + 1..p.to).sumOf { Geo.distance(points[it - 1].latitude, points[it - 1].longitude, points[it].latitude, points[it].longitude) }
