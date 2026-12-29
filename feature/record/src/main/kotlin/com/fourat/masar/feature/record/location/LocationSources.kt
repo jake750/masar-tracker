@@ -3,10 +3,15 @@ package com.fourat.masar.feature.record.location
 import android.annotation.SuppressLint
 import android.content.Context
 import android.location.Location
+import android.location.LocationManager
 import android.location.altitude.AltitudeConverter
 import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
+import androidx.core.content.getSystemService
+import androidx.core.location.LocationListenerCompat
+import androidx.core.location.LocationManagerCompat
+import androidx.core.location.LocationRequestCompat
 import com.fourat.masar.core.model.LatLng
 import com.fourat.masar.core.model.LocationSample
 import com.fourat.masar.core.model.Sport
@@ -20,6 +25,7 @@ import com.google.android.gms.location.Priority
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
@@ -28,7 +34,10 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Where fixes come from: real GPS, or the route simulator for demos and emulators. */
 interface LocationSource {
@@ -56,9 +65,16 @@ class SessionClock(notBeforeMs: Long = 0L) {
     fun ofElapsedNanos(nanos: Long): Long = anchorWall + (nanos / 1_000_000 - anchorElapsed)
 }
 
+/**
+ * Real positions. Google's fused provider gives the best ones, but it needs working Play services
+ * and can stay silent for minutes, so the phone's own GPS is listened to as well until the fused
+ * provider delivers, and again whenever it goes quiet (see [ProviderChooser]). Neither needs the
+ * internet; without it a cold GPS chip only takes longer to find its satellites.
+ */
 @Singleton
-class FusedLocationSource @Inject constructor(@ApplicationContext private val context: Context) : LocationSource {
-    private val client = LocationServices.getFusedLocationProviderClient(context)
+class GpsLocationSource @Inject constructor(@ApplicationContext private val context: Context) : LocationSource {
+    private val client by lazy { LocationServices.getFusedLocationProviderClient(context) }
+    private val manager = context.getSystemService<LocationManager>()
 
     @Volatile private var clock = SessionClock()
 
@@ -67,8 +83,49 @@ class FusedLocationSource @Inject constructor(@ApplicationContext private val co
 
     override fun now(): Long = clock.now()
 
+    override fun updates(request: SamplingRequest): Flow<LocationSample> = fixes(request).map { location ->
+        withMslAltitude(location)
+        location.toSample(clock)
+    }.flowOn(Dispatchers.Default)
+
+    private fun fixes(request: SamplingRequest): Flow<Location> = callbackFlow {
+        // A batching request is meant to be quiet for a while; that is not a silence.
+        val chooser = ProviderChooser(ProviderChooser.FUSED_SILENCE_MS + request.maxDelayMs)
+        fun offer(fromFused: Boolean, location: Location) {
+            val accuracy = if (location.hasAccuracy()) location.accuracy else UNKNOWN_ACCURACY_M
+            if (chooser.offer(fromFused, location.elapsedRealtimeNanos / 1_000_000, accuracy, SystemClock.elapsedRealtime())) trySend(location)
+        }
+        val fused = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) = result.locations.forEach { offer(true, it) }
+        }
+        val gps = LocationListenerCompat { offer(false, it) }
+        // Everything below runs on the main thread, where both providers deliver.
+        requestFused(request, fused)
+        val watch = launch(Dispatchers.Main) {
+            var listening = false
+            try {
+                while (isActive) {
+                    val needed = chooser.needsGps(SystemClock.elapsedRealtime())
+                    if (needed && !listening) {
+                        listening = requestGps(request, gps)
+                    } else if (!needed && listening) {
+                        manager?.removeUpdates(gps)
+                        listening = false
+                    }
+                    delay(WATCH_MS)
+                }
+            } finally {
+                manager?.removeUpdates(gps)
+            }
+        }
+        awaitClose {
+            watch.cancel()
+            runCatching { client.removeLocationUpdates(fused) }
+        }
+    }
+
     @SuppressLint("MissingPermission") // callers check ACCESS_FINE_LOCATION first
-    override fun updates(request: SamplingRequest): Flow<LocationSample> = callbackFlow {
+    private fun requestFused(request: SamplingRequest, callback: LocationCallback) {
         val req = LocationRequest.Builder(
             if (request.highAccuracy) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY,
             request.intervalMs,
@@ -78,17 +135,24 @@ class FusedLocationSource @Inject constructor(@ApplicationContext private val co
             .setWaitForAccurateLocation(false)
             .setMaxUpdateDelayMillis(request.maxDelayMs)
             .build()
-        val callback = object : LocationCallback() {
-            override fun onLocationResult(result: LocationResult) {
-                result.locations.forEach { trySend(it) }
-            }
-        }
-        client.requestLocationUpdates(req, callback, Looper.getMainLooper())
-        awaitClose { client.removeLocationUpdates(callback) }
-    }.map { location ->
-        withMslAltitude(location)
-        location.toSample(clock)
-    }.flowOn(Dispatchers.Default)
+        // No (or broken) Play services: the phone's own GPS carries on alone.
+        runCatching { client.requestLocationUpdates(req, callback, Looper.getMainLooper()) }
+    }
+
+    /** False when it could not be asked, so the next check tries again. */
+    @SuppressLint("MissingPermission")
+    private fun requestGps(request: SamplingRequest, listener: LocationListenerCompat): Boolean {
+        val lm = manager ?: return false
+        if (LocationManager.GPS_PROVIDER !in lm.allProviders) return false
+        val req = LocationRequestCompat.Builder(request.intervalMs)
+            .setQuality(LocationRequestCompat.QUALITY_HIGH_ACCURACY)
+            .setMinUpdateIntervalMillis(request.minIntervalMs)
+            .setMinUpdateDistanceMeters(request.minDistanceM)
+            .build()
+        return runCatching {
+            LocationManagerCompat.requestLocationUpdates(lm, LocationManager.GPS_PROVIDER, req, listener, Looper.getMainLooper())
+        }.isSuccess
+    }
 
     override suspend fun flush() { runCatching { client.flushLocations().await() } }
 
@@ -104,9 +168,24 @@ class FusedLocationSource @Inject constructor(@ApplicationContext private val co
         runCatching { altitudeConverter?.addMslAltitudeToLocation(context, location) }
     }
 
+    /** The newest position any app on this phone was given, or null. Never a made-up one. */
     @SuppressLint("MissingPermission")
-    suspend fun lastKnown(): LatLng? = runCatching { client.lastLocation.await() }.getOrNull()?.let { LatLng(it.latitude, it.longitude) }
+    suspend fun lastKnown(): LatLng? {
+        val platform = manager?.let { lm -> lm.allProviders.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() } }.orEmpty()
+        val fused = withTimeoutOrNull(LAST_KNOWN_TIMEOUT_MS) {
+            try { client.lastLocation.await() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        }
+        return (platform + listOfNotNull(fused)).maxByOrNull { it.elapsedRealtimeNanos }?.let { LatLng(it.latitude, it.longitude) }
+    }
+
+    private companion object {
+        const val WATCH_MS = 1_000L
+        const val LAST_KNOWN_TIMEOUT_MS = 2_000L
+    }
 }
+
+/** What a fix that does not say how good it is counts as: too rough to measure with. */
+private const val UNKNOWN_ACCURACY_M = 50f
 
 /**
  * Stamps a fix on the session clock from its monotonic timestamp, so neither GPS time nor a wall
@@ -117,7 +196,7 @@ internal fun Location.toSample(clock: SessionClock): LocationSample {
         timeMs = clock.ofElapsedNanos(elapsedRealtimeNanos),
         latitude = latitude,
         longitude = longitude,
-        accuracy = if (hasAccuracy()) accuracy else 50f,
+        accuracy = if (hasAccuracy()) accuracy else UNKNOWN_ACCURACY_M,
         altitude = when {
             Build.VERSION.SDK_INT >= 34 && hasMslAltitude() -> mslAltitudeMeters
             hasAltitude() -> altitude

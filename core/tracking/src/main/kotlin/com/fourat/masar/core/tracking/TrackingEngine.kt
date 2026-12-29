@@ -66,6 +66,11 @@ data class EngineState(
      * left unused or took too much; null when it was not measured all the way.
      */
     val dopplerMeters: Double? = 0.0,
+    /**
+     * Part of the moving time that passed before the first fix. The clock runs from the tap on
+     * Start, but nothing was measured yet, so pace and splits leave this time out.
+     */
+    val waitedMs: Long = 0,
 )
 
 /** What a sample did to the session, so the service can persist and announce it. */
@@ -129,22 +134,31 @@ class TrackingEngine private constructor(initial: EngineState) {
         const val MAX_BRIDGE_MS = 60_000L
 
         fun start(sport: Sport, startTimeMs: Long, autoPause: Boolean, splitLength: Double): TrackingEngine =
-            TrackingEngine(EngineState(sport = sport, autoPause = autoPause, startTimeMs = startTimeMs, splitState = SplitState(splitLength)))
+            TrackingEngine(
+                // The clock runs from here, with or without a position: a first fix can take minutes.
+                EngineState(sport = sport, autoPause = autoPause, startTimeMs = startTimeMs, movingSinceMs = startTimeMs, splitState = SplitState(splitLength)),
+            )
 
         /**
          * Rebuilds an engine after process death from a checkpoint taken at [checkpointMs]. The moving
          * stretch is closed at the checkpoint, so the outage itself is never counted unless the next
          * fix shows it was short and plausible (see [EngineState.bridgeFromMs]). The Kalman filter is
-         * re-seeded by that fix.
+         * re-seeded by that fix. The clock goes on from [nowMs], without waiting for it: the fix may
+         * take minutes. Fixes from before [nowMs] are refused: Android may first hand over an old one,
+         * which put minutes on the clock that nobody ran.
          */
-        fun restore(state: EngineState, checkpointMs: Long): TrackingEngine {
+        fun restore(state: EngineState, checkpointMs: Long, nowMs: Long? = null): TrackingEngine {
             val alive = max(checkpointMs, state.lastCommitted?.timeMs ?: checkpointMs)
             val accum = state.movingAccumMs + (state.movingSinceMs?.let { max(0, alive - it) } ?: 0)
             val bridging = state.status == SessionStatus.RECORDING || state.status == SessionStatus.AUTO_PAUSED
             return TrackingEngine(
                 state.copy(
                     movingAccumMs = accum,
-                    movingSinceMs = null,
+                    movingSinceMs = when (state.status) {
+                        SessionStatus.ACQUIRING -> max(nowMs ?: alive, alive)
+                        SessionStatus.RECORDING -> nowMs?.let { max(it, alive) }
+                        else -> null
+                    },
                     bridgeFromMs = if (bridging) alive else null,
                     slowSinceMs = null,
                     fastSamples = 0,
@@ -174,7 +188,7 @@ class TrackingEngine private constructor(initial: EngineState) {
         if (s.status == SessionStatus.PAUSED || s.status == SessionStatus.FINISHED) return EngineUpdate()
         // After a restore the filter starts empty, so the engine itself refuses fixes from the past:
         // a stale batched fix (or a clock that went backwards) would otherwise rewind time and distance.
-        val lastTime = s.bridgeFromMs ?: s.lastCommitted?.timeMs ?: s.movingSinceMs
+        val lastTime = s.bridgeFromMs ?: s.lastCommitted?.timeMs
         // The provider may first hand over a cached fix from before Start or Resume.
         val notBefore = max(s.startTimeMs, s.movingSinceMs ?: s.startTimeMs)
         if (sample.timeMs < notBefore || (lastTime != null && sample.timeMs <= lastTime)) {
@@ -227,16 +241,20 @@ class TrackingEngine private constructor(initial: EngineState) {
                     bridgeFromMs = null,
                     segment = next.segment + 1,
                     elevation = ElevationTracker.newSegment(next.elevation),
-                    movingSinceMs = if (next.status == SessionStatus.RECORDING) sample.timeMs else null,
+                    movingSinceMs = if (next.status == SessionStatus.RECORDING) next.movingSinceMs ?: sample.timeMs else null,
                     // The set-off is searched for from here on, never back inside the outage.
                     autoPausedAtMs = if (next.status == SessionStatus.AUTO_PAUSED) sample.timeMs else null,
                 )
             }
         }
 
-        // First good fix: the clock starts now.
+        // First good fix: distance starts now. The clock has been running since Start.
         if (next.status == SessionStatus.ACQUIRING) {
-            next = next.copy(status = SessionStatus.RECORDING, movingSinceMs = sample.timeMs)
+            next = next.copy(
+                status = SessionStatus.RECORDING,
+                movingSinceMs = next.movingSinceMs ?: sample.timeMs,
+                waitedMs = movingTimeOf(next, sample.timeMs),
+            )
             statusChange = SessionStatus.RECORDING
         }
 
@@ -321,7 +339,7 @@ class TrackingEngine private constructor(initial: EngineState) {
             }
         }
         if (committed != null) {
-            val moved = movingTimeOf(next, sample.timeMs)
+            val moved = movingTimeOf(next, sample.timeMs) - next.waitedMs
             val before = next.splitState.splits.size
             val split = SplitTracker.update(next.splitState, next.distance, moved, elevation.smoothed, next.freshHeartRate(sample.timeMs))
             if (split.splits.size > before) newSplit = split.splits.last()
@@ -380,7 +398,7 @@ class TrackingEngine private constructor(initial: EngineState) {
         // A new segment: the gap walked while paused is not counted.
         state = s.copy(
             status = if (s.lastCommitted == null) SessionStatus.ACQUIRING else SessionStatus.RECORDING,
-            movingSinceMs = if (s.lastCommitted == null) null else nowMs,
+            movingSinceMs = nowMs,
             segment = s.segment + 1,
             elevation = ElevationTracker.newSegment(s.elevation),
         )
@@ -414,10 +432,12 @@ class TrackingEngine private constructor(initial: EngineState) {
             status = SessionStatus.FINISHED,
             movingAccumMs = moving,
             movingSinceMs = null,
+            // Finished without a single fix: all of it was waiting.
+            waitedMs = if (state.lastCommitted == null) moving else state.waitedMs,
         )
         state = s
         val altitude = s.elevation.smoothed ?: s.lastCommitted?.altitude
-        val splitState = SplitTracker.update(s.splitState, s.distance, moving, altitude, null)
+        val splitState = SplitTracker.update(s.splitState, s.distance, moving - s.waitedMs, altitude, null)
         return FinishedTrack(s, nowMs, moving, SplitTracker.finish(splitState, altitude))
     }
 
@@ -439,6 +459,7 @@ class TrackingEngine private constructor(initial: EngineState) {
             splits = s.splitState.splits,
             lastPoint = s.lastCommitted?.let { LatLng(it.latitude, it.longitude) },
             simulated = simulated,
+            waitedMs = if (s.lastCommitted == null) movingTime(nowMs) else s.waitedMs,
         )
     }
 

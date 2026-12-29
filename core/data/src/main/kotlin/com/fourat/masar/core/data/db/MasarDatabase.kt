@@ -1,5 +1,6 @@
 package com.fourat.masar.core.data.db
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
@@ -19,8 +20,10 @@ class Converters {
 
 @Database(
     entities = [WorkoutEntity::class, TrackPointEntity::class, ActiveSessionEntity::class, PersonalRecordEntity::class, ChallengeEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    // 1 → 2: workouts.waitedMs.
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @TypeConverters(Converters::class)
 abstract class MasarDatabase : RoomDatabase() {

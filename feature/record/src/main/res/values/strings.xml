@@ -12,7 +12,6 @@
     <string name="record_show_stats">Show stats</string>
     <string name="record_minimize">Minimise</string>
     <string name="record_close">Close</string>
-    <string name="record_cancel">Cancel</string>
     <string name="record_location_off">Location is turned off on this phone.</string>
     <string name="record_location_turn_on">Turn on</string>
     <string name="record_status_recording">Recording</string>
@@ -20,6 +19,18 @@
     <string name="record_auto_paused_short">Auto-paused</string>
     <string name="record_status_paused">Paused</string>
     <string name="record_status_acquiring">Waiting for GPS…</string>
+    <string name="record_status_signal_lost">GPS signal lost</string>
+    <string name="signal_ready">GPS is ready. Distance counts from the first metre.</string>
+    <string name="signal_start_now">You can start now: time runs at once, and distance begins with the first GPS fix.</string>
+    <string name="signal_time_runs">Time is running. Distance begins with the first GPS fix.</string>
+    <string name="signal_cold_start">Still searching. Without internet, the first GPS fix can take a few minutes. Open sky helps.</string>
+    <string name="signal_weak">The GPS signal is weak here. Distance begins when it improves: move away from walls and tall buildings.</string>
+    <string name="signal_lost">No GPS signal. Time keeps running, and the stretch without signal will be a dashed line.</string>
+    <string name="locate_searching">Searching for your position</string>
+    <string name="locate_no_permission">Allow location</string>
+    <string name="locate_location_off">Turn on location</string>
+    <string name="record_simulated_on">Simulated GPS is on: this records a made-up route, not yours.</string>
+    <string name="record_use_real_gps">Use real GPS</string>
     <string name="record_simulated">Simulated route</string>
     <string name="record_auto_pause_on">Auto-pause on</string>
     <string name="record_auto_pause_off">Auto-pause off</string>

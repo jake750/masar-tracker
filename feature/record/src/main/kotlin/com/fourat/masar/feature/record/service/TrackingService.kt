@@ -39,7 +39,7 @@ import com.fourat.masar.core.tracking.SamplingPolicy
 import com.fourat.masar.core.tracking.SamplingRequest
 import com.fourat.masar.core.tracking.TrackingEngine
 import com.fourat.masar.feature.record.R
-import com.fourat.masar.feature.record.location.FusedLocationSource
+import com.fourat.masar.feature.record.location.GpsLocationSource
 import com.fourat.masar.feature.record.location.LocationSource
 import com.fourat.masar.feature.record.location.SimulatedLocationSource
 import dagger.hilt.android.AndroidEntryPoint
@@ -79,7 +79,7 @@ class TrackingService : LifecycleService() {
 
     @Inject lateinit var workouts: WorkoutRepository
 
-    @Inject lateinit var fused: FusedLocationSource
+    @Inject lateinit var gps: GpsLocationSource
 
     @Inject lateinit var controller: TrackingController
 
@@ -194,7 +194,7 @@ class TrackingService : LifecycleService() {
         if (started) return
         // Never silently drop an interrupted session: continue it, or save it if it is long dead.
         store.load()?.let { saved ->
-            if (RestorePolicy.shouldResume(saved.state.status, saved.updatedAtMs, System.currentTimeMillis())) {
+            if (canResume(saved)) {
                 resumeSaved(saved)
                 return
             }
@@ -205,9 +205,10 @@ class TrackingService : LifecycleService() {
         finishing = false
         store.discard()
         settings = settingsRepo.current()
-        simulated = simulateOverride ?: settings.simulateGps
+        // The simulator is a tool for debug builds: no intent or old setting can start it in a release.
+        simulated = settingsRepo.simulationAllowed && (simulateOverride ?: settings.simulateGps)
         settingsRepo.setLastSport(sport)
-        source = if (simulated) SimulatedLocationSource(sport, simSpeed) else fused.also { it.startClock() }
+        source = if (simulated) SimulatedLocationSource(sport, simSpeed) else gps.also { it.startClock() }
         val now = source!!.now()
         engine = TrackingEngine.start(sport, now, settings.autoPause, Formatters.splitLength(settings.units))
         begin()
@@ -219,7 +220,7 @@ class TrackingService : LifecycleService() {
         val saved = store.load()
         when {
             saved == null -> stopEverything()
-            !RestorePolicy.shouldResume(saved.state.status, saved.updatedAtMs, System.currentTimeMillis()) -> {
+            !canResume(saved) -> {
                 finalizeSaved(saved)
                 stopEverything()
             }
@@ -227,18 +228,22 @@ class TrackingService : LifecycleService() {
         }
     }
 
+    /** A simulated session left behind by an older version is closed, never continued by a release. */
+    private fun canResume(saved: ActiveSessionStore.Saved) = (!saved.simulated || settingsRepo.simulationAllowed) &&
+        RestorePolicy.shouldResume(saved.state.status, saved.updatedAtMs, System.currentTimeMillis())
+
     private suspend fun resumeSaved(saved: ActiveSessionStore.Saved) {
         started = true
         finishing = false
         settings = settingsRepo.current()
         simulated = saved.simulated
         val alive = aliveAt(saved)
-        engine = TrackingEngine.restore(saved.state, alive)
         source = if (simulated) {
             SimulatedLocationSource(saved.state.sport, 1.0, saved.state.distance, alive + 1_000)
         } else {
-            fused.also { it.startClock(notBeforeMs = alive + 1) }
+            gps.also { it.startClock(notBeforeMs = alive + 1) }
         }
+        engine = TrackingEngine.restore(saved.state, alive, nowMs = source!!.now())
         NotificationManagerCompat.from(this).cancel(TrackingNotifications.ID_ALERT)
         begin()
     }
@@ -453,6 +458,7 @@ class TrackingService : LifecycleService() {
             polyline = thumbnail,
             splits = done.splits,
             source = if (simulated) WorkoutSource.SIMULATED else WorkoutSource.PHONE,
+            waitedMs = st.waitedMs,
         )
         val result = workouts.saveFinished(workout, points)
         if (!simulated) HealthConnectSyncWorker.enqueue(this)

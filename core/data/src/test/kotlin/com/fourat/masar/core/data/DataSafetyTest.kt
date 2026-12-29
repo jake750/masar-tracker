@@ -30,6 +30,7 @@ import java.io.IOException
 import java.time.DayOfWeek
 import java.util.Locale
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onEach
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -118,7 +120,7 @@ class DataSafetyTest {
             override val data: Flow<Preferences> = flow { throw IOException("disk") }
             override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences) = throw IOException("disk")
         }
-        val settings = SettingsRepository(broken)
+        val settings = SettingsRepository(broken, simulationAllowed = false)
         assertThat(settings.current()).isEqualTo(UserSettings())
         settings.setAutoPause(false) // a full disk must not take the app down either
     }
@@ -130,7 +132,7 @@ class DataSafetyTest {
             override val data: Flow<Preferences> = flow { if (reads++ == 0) throw IOException("busy") else emit(stored) }
             override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences) = stored
         }
-        assertThat(SettingsRepository(hiccup).current().onboardingDone).isTrue()
+        assertThat(SettingsRepository(hiccup, simulationAllowed = false).current().onboardingDone).isTrue()
     }
 
     @Test fun settingsThatBecomeReadableLater_replaceTheDefaults() = runTest {
@@ -140,8 +142,71 @@ class DataSafetyTest {
             override val data: Flow<Preferences> = flow { if (broken) throw IOException("disk") else emit(stored) }
             override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences) = stored
         }
-        val seen = SettingsRepository(late).settings.onEach { broken = false }.take(2).toList()
+        val seen = SettingsRepository(late, simulationAllowed = false).settings.onEach { broken = false }.take(2).toList()
         assertThat(seen.map { it.onboardingDone }).containsExactly(false, true).inOrder()
+    }
+
+    /** What a phone holds after someone turned "Simulated GPS" on in 1.2.0 or earlier, or restored a backup of it. */
+    private fun storeWithSimulationOn(): DataStore<Preferences> = object : DataStore<Preferences> {
+        private val state = MutableStateFlow(preferencesOf(booleanPreferencesKey("simulate_gps") to true, booleanPreferencesKey("auto_pause") to false))
+        override val data: Flow<Preferences> = state
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences = transform(state.value).also { state.value = it }
+    }
+
+    @Test fun simulatedGpsLeftOnByAnOlderVersion_isOffInARelease() = runTest {
+        val store = storeWithSimulationOn()
+        val release = SettingsRepository(store, simulationAllowed = false)
+        assertThat(release.current().simulateGps).isFalse()
+        assertThat(release.current().autoPause).isFalse() // the other settings stay as they were
+        release.setSimulateGps(true) // nothing in a release can turn it on again
+        assertThat(release.current().simulateGps).isFalse()
+        assertThat(SettingsRepository(store, simulationAllowed = true).current().simulateGps).isFalse()
+    }
+
+    @Test fun debugBuildsKeepTheSimulator() = runTest {
+        val debug = SettingsRepository(storeWithSimulationOn(), simulationAllowed = true)
+        assertThat(debug.current().simulateGps).isTrue()
+        debug.setSimulateGps(false)
+        assertThat(debug.current().simulateGps).isFalse()
+    }
+
+    // ---- updating from an older version ----
+
+    @Test fun workoutsRecordedWithTheFirstDatabaseVersion_surviveTheUpdate() = runBlocking<Unit> {
+        val name = "update-test.db"
+        val schema = JSONObject(File("schemas/com.fourat.masar.core.data.db.MasarDatabase/1.json").readText()).getJSONObject("database")
+        context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { old ->
+            val tables = schema.getJSONArray("entities")
+            for (i in 0 until tables.length()) {
+                val table = tables.getJSONObject(i)
+                fun sql(o: JSONObject) = o.getString("createSql").replace("\${TABLE_NAME}", table.getString("tableName"))
+                old.execSQL(sql(table))
+                val indices = table.optJSONArray("indices") ?: continue
+                for (j in 0 until indices.length()) old.execSQL(sql(indices.getJSONObject(j)))
+            }
+            val setup = schema.getJSONArray("setupQueries")
+            for (i in 0 until setup.length()) old.execSQL(setup.getString(i))
+            old.execSQL(
+                "INSERT INTO workouts (sport, title, startTimeMs, endTimeMs, movingTimeMs, distanceMeters, elevationGain, elevationLoss, maxSpeed, calories, polyline, splitsJson, source) " +
+                    "VALUES ('WALK', 'Morning Walk', $t0, ${t0 + 2_700_000}, 2696000, 2430.0, 0, 0, 1.6, 120, '', '[]', 'PHONE')",
+            )
+            old.version = 1
+        }
+
+        val updated = Room.databaseBuilder(context, MasarDatabase::class.java, name).allowMainThreadQueries().build()
+        val w = WorkoutRepository(updated, health).observeWorkouts().first().single()
+        updated.close()
+
+        assertThat(w.title).isEqualTo("Morning Walk")
+        assertThat(w.waitedMs).isEqualTo(0)
+        assertThat(w.averageSpeed).isWithin(0.001).of(2430.0 / 2696.0)
+    }
+
+    @Test fun theWaitForTheFirstFix_isStoredWithTheWorkout() = runBlocking<Unit> {
+        val id = repo.insertWithPoints(workout(t0, 1_500.0).copy(movingTimeMs = 1_800_000, waitedMs = 300_000), track(t0 + 300_000))
+        val w = repo.get(id)!!
+        assertThat(w.waitedMs).isEqualTo(300_000)
+        assertThat(w.averageSpeed).isWithin(0.001).of(1.0)
     }
 
     // ---- Health Connect ----

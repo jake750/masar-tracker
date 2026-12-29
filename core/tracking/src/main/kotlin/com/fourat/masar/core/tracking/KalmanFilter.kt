@@ -76,7 +76,7 @@ internal class AxisKalman(position: Double, variance: Double) {
 class KalmanLocationFilter(
     private val accelerationNoise: Double,
     private val maxPlausibleSpeed: Double,
-    private val maxAccuracy: Float = 40f,
+    private val maxAccuracy: Float = MAX_ACCURACY_M,
 ) {
     private var projection: LocalProjection? = null
     private var east: AxisKalman? = null
@@ -164,6 +164,9 @@ class KalmanLocationFilter(
     }
 
     companion object {
+        /** A fix less accurate than this (metres) says too little about where a runner is. */
+        const val MAX_ACCURACY_M = 40f
+
         /** 99.9% quantile of χ² with 2 degrees of freedom. */
         const val CHI2_2DOF_999 = 13.82
         const val RESEED_AFTER = 4

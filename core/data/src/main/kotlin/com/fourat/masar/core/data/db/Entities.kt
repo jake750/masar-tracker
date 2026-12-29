@@ -1,5 +1,6 @@
 package com.fourat.masar.core.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -26,6 +27,8 @@ data class WorkoutEntity(
     val splitsJson: String,
     val source: WorkoutSource,
     val healthConnectId: String?,
+    /** Since version 2. Workouts recorded before it did not count the wait at all. */
+    @ColumnInfo(defaultValue = "0") val waitedMs: Long = 0,
 )
 
 /** Track points. The in-progress session uses [ACTIVE_WORKOUT]; finishing re-parents them. */

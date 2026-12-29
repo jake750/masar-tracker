@@ -25,18 +25,26 @@ data class LiveSession(
     val splits: List<Split> = emptyList(),
     val lastPoint: LatLng? = null,
     val simulated: Boolean = false,
+    /** Part of [movingTimeMs] that passed before the first fix: nothing was measured in it. */
+    val waitedMs: Long = 0,
 ) {
     val isActive: Boolean
         get() = status == SessionStatus.RECORDING || status == SessionStatus.AUTO_PAUSED ||
             status == SessionStatus.PAUSED || status == SessionStatus.ACQUIRING
-    val averageSpeed: Double get() = if (movingTimeMs <= 0) 0.0 else distanceMeters / (movingTimeMs / 1000.0)
+
+    /** Recording, but no fix has arrived for a while (tunnel, indoors, location switched off). */
+    val signalLost: Boolean get() = status == SessionStatus.RECORDING && gpsAccuracy == null
+    val averageSpeed: Double get() = averageSpeed(distanceMeters, movingTimeMs - waitedMs)
 }
+
+/** Over the time that was measured: minutes spent waiting for the first fix would make everyone look slow. */
+internal fun averageSpeed(distanceMeters: Double, measuredMs: Long): Double = if (measuredMs <= 0) 0.0 else distanceMeters / (measuredMs / 1000.0)
 
 /** GPS signal quality derived from the reported horizontal accuracy. */
 enum class GpsSignal { NONE, WEAK, FAIR, STRONG;
     companion object {
         fun from(accuracy: Float?): GpsSignal = when {
-            accuracy == null -> NONE
+            accuracy == null || accuracy > 100f -> NONE // a position from the network, not from satellites
             accuracy <= 10f -> STRONG
             accuracy <= 25f -> FAIR
             else -> WEAK

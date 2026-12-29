@@ -23,9 +23,11 @@ data class Workout(
     val splits: List<Split> = emptyList(),
     val source: WorkoutSource = WorkoutSource.PHONE,
     val healthConnectId: String? = null,
+    /** Part of [movingTimeMs] that passed before the first GPS fix. Counted as time, left out of the averages. */
+    val waitedMs: Long = 0,
 ) {
     val elapsedMs: Long get() = endTimeMs - startTimeMs
-    val averageSpeed: Double get() = if (movingTimeMs <= 0) 0.0 else distanceMeters / (movingTimeMs / 1000.0)
+    val averageSpeed: Double get() = averageSpeed(distanceMeters, movingTimeMs - waitedMs)
 }
 
 @Serializable

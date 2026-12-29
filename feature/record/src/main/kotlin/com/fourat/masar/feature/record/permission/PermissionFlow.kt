@@ -130,12 +130,15 @@ private fun Context.findActivity(): Activity? = when (this) {
  * One permission at a time, each with a plain reason before the system dialog (Android only lets
  * an app ask twice, so the first ask must count). Location is required; the rest can wait.
  * Permanently denied → a direct path to settings instead of a dead button.
+ *
+ * @param askLocation raising it presses the location card's button, for a screen that has a second one.
  */
 @Composable
 fun PermissionFlow(
     onComplete: () -> Unit,
     modifier: Modifier = Modifier,
     includeOptional: Boolean = true,
+    askLocation: Int = 0,
 ) {
     val context = LocalContext.current
     var skipped by rememberSaveable { mutableStateOf(setOf<PermissionStep>()) }
@@ -160,6 +163,38 @@ fun PermissionFlow(
         refresh++
     }
     val activityLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh++ }
+    fun permanentlyDenied(s: PermissionStep): Boolean {
+        val activity = context.findActivity()
+        return s in deniedOnce && activity != null && when (s) {
+            PermissionStep.LOCATION -> !activity.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
+            PermissionStep.NOTIFICATIONS -> Build.VERSION.SDK_INT >= 33 && !activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+            PermissionStep.ACTIVITY -> Build.VERSION.SDK_INT >= 29 && !activity.shouldShowRequestPermissionRationale(Manifest.permission.ACTIVITY_RECOGNITION)
+            PermissionStep.BATTERY -> false
+        }
+    }
+
+    // Android 12+ lets people grant only approximate location; Masar cannot measure a run
+    // with it, so say why before asking again (the system then offers "Precise").
+    fun approximateOnly(s: PermissionStep) = s == PermissionStep.LOCATION && RecordPermissions.hasLocation(context)
+    fun prompt(s: PermissionStep) = locationPrompt(approximateOnly(s), preciseAsked, permanentlyDenied(s))
+    fun toSettings(s: PermissionStep) = if (s == PermissionStep.LOCATION) {
+        prompt(s) == LocationPrompt.SETTINGS || prompt(s) == LocationPrompt.PRECISE_IN_SETTINGS
+    } else {
+        permanentlyDenied(s)
+    }
+    fun ask(s: PermissionStep) {
+        when {
+            toSettings(s) -> activityLauncher.launch(RecordPermissions.appSettings(context))
+            s == PermissionStep.LOCATION -> {
+                askingPrecise = approximateOnly(s)
+                launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            }
+            s == PermissionStep.NOTIFICATIONS && Build.VERSION.SDK_INT >= 33 -> launcher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+            s == PermissionStep.ACTIVITY && Build.VERSION.SDK_INT >= 29 -> launcher.launch(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION))
+            s == PermissionStep.BATTERY -> runCatching { activityLauncher.launch(RecordPermissions.batteryExemption(context)) }.onFailure { skipped = skipped + s }
+        }
+    }
+    LaunchedEffect(askLocation) { if (askLocation > 0 && step == PermissionStep.LOCATION) ask(PermissionStep.LOCATION) }
     val forward = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
 
     AnimatedContent(
@@ -172,24 +207,14 @@ fun PermissionFlow(
         label = "perm",
     ) { s ->
         if (s == null) return@AnimatedContent
-        val activity = context.findActivity()
-        val permanentlyDenied = s in deniedOnce && activity != null && when (s) {
-            PermissionStep.LOCATION -> !activity.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
-            PermissionStep.NOTIFICATIONS -> Build.VERSION.SDK_INT >= 33 && !activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
-            PermissionStep.ACTIVITY -> Build.VERSION.SDK_INT >= 29 && !activity.shouldShowRequestPermissionRationale(Manifest.permission.ACTIVITY_RECOGNITION)
-            PermissionStep.BATTERY -> false
-        }
         val (icon, title, body) = when (s) {
             PermissionStep.LOCATION -> Triple(Icons.Rounded.LocationOn, R.string.perm_title_location, R.string.perm_body_location)
             PermissionStep.NOTIFICATIONS -> Triple(Icons.Rounded.NotificationsActive, R.string.perm_title_notifications, R.string.perm_body_notifications)
             PermissionStep.ACTIVITY -> Triple(Icons.AutoMirrored.Rounded.DirectionsWalk, R.string.perm_title_activity, R.string.perm_body_activity)
             PermissionStep.BATTERY -> Triple(Icons.Rounded.BatteryChargingFull, R.string.perm_title_battery, R.string.perm_body_battery)
         }
-        // Android 12+ lets people grant only approximate location; Masar cannot measure a run
-        // with it, so say why before asking again (the system then offers "Precise").
-        val approximateOnly = s == PermissionStep.LOCATION && RecordPermissions.hasLocation(context)
-        val prompt = locationPrompt(approximateOnly, preciseAsked, permanentlyDenied)
-        val toSettings = if (s == PermissionStep.LOCATION) prompt == LocationPrompt.SETTINGS || prompt == LocationPrompt.PRECISE_IN_SETTINGS else permanentlyDenied
+        val approximateOnly = approximateOnly(s)
+        val prompt = prompt(s)
         PermissionCard(
             icon = icon,
             title = stringResource(if (approximateOnly) R.string.perm_title_precise else title),
@@ -201,19 +226,8 @@ fun PermissionFlow(
                 else -> stringResource(body)
             },
             footnote = if (s == PermissionStep.LOCATION) stringResource(R.string.perm_no_background) else null,
-            primary = stringResource(if (toSettings) R.string.perm_open_settings else R.string.perm_allow),
-            onPrimary = {
-                when {
-                    toSettings -> activityLauncher.launch(RecordPermissions.appSettings(context))
-                    s == PermissionStep.LOCATION -> {
-                        askingPrecise = approximateOnly
-                        launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                    }
-                    s == PermissionStep.NOTIFICATIONS && Build.VERSION.SDK_INT >= 33 -> launcher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
-                    s == PermissionStep.ACTIVITY && Build.VERSION.SDK_INT >= 29 -> launcher.launch(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION))
-                    s == PermissionStep.BATTERY -> runCatching { activityLauncher.launch(RecordPermissions.batteryExemption(context)) }.onFailure { skipped = skipped + s }
-                }
-            },
+            primary = stringResource(if (toSettings(s)) R.string.perm_open_settings else R.string.perm_allow),
+            onPrimary = { ask(s) },
             secondary = if (s != PermissionStep.LOCATION) stringResource(R.string.perm_not_now) else null,
             onSecondary = { skipped = skipped + s },
         )

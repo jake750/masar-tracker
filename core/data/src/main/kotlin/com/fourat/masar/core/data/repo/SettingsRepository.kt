@@ -14,6 +14,7 @@ import com.fourat.masar.core.model.ThemeMode
 import com.fourat.masar.core.model.UnitSystem
 import java.io.IOException
 import javax.inject.Inject
+import javax.inject.Qualifier
 import javax.inject.Singleton
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -35,13 +36,21 @@ data class UserSettings(
     val healthConnect: Boolean = false,
     val weightKg: Double = 70.0,
     val lastSport: Sport = Sport.RUN,
-    /** Feed the recorder from the built-in route simulator instead of GPS (demos, emulator). */
+    /** Feed the recorder from the built-in route simulator instead of GPS. Debug builds only: always false in a release. */
     val simulateGps: Boolean = false,
     val announceSplits: Boolean = true,
 )
 
+/** True in debug builds: whether the route simulator may replace GPS. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class SimulationAllowed
+
 @Singleton
-class SettingsRepository @Inject constructor(private val store: DataStore<Preferences>) {
+class SettingsRepository @Inject constructor(
+    private val store: DataStore<Preferences>,
+    @param:SimulationAllowed val simulationAllowed: Boolean,
+) {
     private companion object {
         const val QUICK_READS = 3L
     }
@@ -74,7 +83,9 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             healthConnect = p[K.hc] ?: d.healthConnect,
             weightKg = p[K.weight] ?: d.weightKg,
             lastSport = p[K.sport]?.let { runCatching { Sport.valueOf(it) }.getOrNull() } ?: d.lastSport,
-            simulateGps = p[K.simulate] ?: d.simulateGps,
+            // Up to 1.2.0 every build had this switch, among the ordinary recording settings. Someone who
+            // turned it on then (or restored a backup of it) must not go on recording a loop in Tunis.
+            simulateGps = simulationAllowed && p[K.simulate] ?: d.simulateGps,
             announceSplits = p[K.announce] ?: d.announceSplits,
         )
     }
@@ -112,6 +123,6 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     suspend fun setHealthConnect(v: Boolean) = edit { it[K.hc] = v }
     suspend fun setWeight(v: Double) = edit { it[K.weight] = v }
     suspend fun setLastSport(v: Sport) = edit { it[K.sport] = v.name }
-    suspend fun setSimulateGps(v: Boolean) = edit { it[K.simulate] = v }
+    suspend fun setSimulateGps(v: Boolean) = edit { if (simulationAllowed) it[K.simulate] = v else it.remove(K.simulate) }
     suspend fun setAnnounceSplits(v: Boolean) = edit { it[K.announce] = v }
 }

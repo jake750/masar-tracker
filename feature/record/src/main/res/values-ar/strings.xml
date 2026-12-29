@@ -12,7 +12,6 @@
     <string name="record_show_stats">عرض الأرقام</string>
     <string name="record_minimize">تصغير</string>
     <string name="record_close">إغلاق</string>
-    <string name="record_cancel">إلغاء</string>
     <string name="record_location_off">خدمة الموقع متوقفة على هذا الهاتف.</string>
     <string name="record_location_turn_on">تشغيل</string>
     <string name="record_status_recording">جارٍ التسجيل</string>
@@ -20,6 +19,18 @@
     <string name="record_auto_paused_short">إيقاف تلقائي</string>
     <string name="record_status_paused">متوقف مؤقتًا</string>
     <string name="record_status_acquiring">بانتظار إشارة GPS…</string>
+    <string name="record_status_signal_lost">انقطعت إشارة GPS</string>
+    <string name="signal_ready">إشارة GPS جاهزة، وتُحسب المسافة من أول متر.</string>
+    <string name="signal_start_now">يمكنك البدء الآن: يبدأ الوقت فورًا، وتبدأ المسافة مع أول إشارة GPS.</string>
+    <string name="signal_time_runs">الوقت يجري. تبدأ المسافة مع أول إشارة GPS.</string>
+    <string name="signal_cold_start">ما زال البحث جاريًا. دون إنترنت قد تتأخر أول إشارة GPS بضع دقائق، ويساعد الوقوف تحت سماء مكشوفة.</string>
+    <string name="signal_weak">إشارة GPS ضعيفة هنا. تبدأ المسافة حين تتحسّن، فابتعد عن الجدران والمباني العالية.</string>
+    <string name="signal_lost">لا إشارة GPS الآن. الوقت مستمر، وسيظهر الجزء الذي بلا إشارة خطًا متقطّعًا.</string>
+    <string name="locate_searching">جارٍ البحث عن موقعك</string>
+    <string name="locate_no_permission">السماح بالوصول إلى الموقع</string>
+    <string name="locate_location_off">تشغيل خدمة الموقع</string>
+    <string name="record_simulated_on">الـGPS المحاكى مفعّل: سيُسجَّل مسار وهمي، لا مسارك.</string>
+    <string name="record_use_real_gps">استخدام الـGPS الحقيقي</string>
     <string name="record_simulated">مسار محاكى</string>
     <string name="record_auto_pause_on">الإيقاف التلقائي مفعّل</string>
     <string name="record_auto_pause_off">الإيقاف التلقائي معطّل</string>

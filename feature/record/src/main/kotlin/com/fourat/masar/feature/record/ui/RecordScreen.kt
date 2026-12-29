@@ -1,9 +1,5 @@
 package com.fourat.masar.feature.record.ui
 
-import android.content.Context
-import android.content.Intent
-import android.location.LocationManager
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -67,6 +63,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,8 +92,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.content.getSystemService
-import androidx.core.location.LocationManagerCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -128,6 +123,7 @@ import com.fourat.masar.core.designsystem.theme.MasarTheme
 import com.fourat.masar.core.designsystem.theme.motionOr
 import com.fourat.masar.core.map.CameraMode
 import com.fourat.masar.core.map.RouteMap
+import com.fourat.masar.core.map.rememberRouteMapState
 import com.fourat.masar.core.model.GpsSignal
 import com.fourat.masar.core.model.LiveSession
 import com.fourat.masar.core.model.SessionStatus
@@ -173,25 +169,34 @@ private fun PreStart(vm: RecordViewModel, sport: Sport, simulate: Boolean, autoP
     val context = LocalContext.current
     val c = MasarTheme.colors
     var permissionsDone by remember { mutableStateOf(RecordPermissions.hasPreciseLocation(context)) }
+    // Location is granted a few questions before the others are answered: start searching then.
+    var mayLocate by remember { mutableStateOf(permissionsDone) }
+    var askAgain by remember { mutableIntStateOf(0) }
     val preview by vm.preview.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(permissionsDone, simulate) {
-        if (permissionsDone && !simulate) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+    LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { mayLocate = RecordPermissions.hasPreciseLocation(context) } }
+    LaunchedEffect(mayLocate, simulate) {
+        if (mayLocate && !simulate) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             vm.startPreview()
             try { kotlinx.coroutines.awaitCancellation() } finally { vm.stopPreview() }
         }
     }
     LaunchedEffect(autoStart, permissionsDone) { if (autoStart && permissionsDone) vm.autoStartOnce(autoStartSport) }
-    var locationOn by remember { mutableStateOf(true) }
-    LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { locationOn = context.isLocationOn() } }
-    val signal = if (simulate) GpsSignal.STRONG else GpsSignal.from(preview.accuracy)
+    val locationOn = rememberLocationOn()
+    val ready = simulate || (preview.ready && locationOn)
+    val locate = locateState(mayLocate, locationOn, ready)
+    val mapState = rememberRouteMapState()
+    val density = LocalDensity.current
+    var sheetHeight by remember { mutableStateOf(0.dp) }
 
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         RouteMap(
             points = emptyList(),
             fallbackCenter = if (simulate) vm.demoStart else preview.location,
+            position = if (simulate) vm.demoStart else preview.location.takeIf { ready },
             modifier = Modifier.fillMaxSize(),
-            interactive = true,
+            bottomInset = sheetHeight,
+            state = mapState,
         )
         TopScrim()
         Row(
@@ -200,12 +205,27 @@ private fun PreStart(vm: RecordViewModel, sport: Sport, simulate: Boolean, autoP
         ) {
             CircleIconButton(Icons.Rounded.Close, stringResource(R.string.record_close), onClose)
             Spacer(Modifier.weight(1f))
-            if (simulate) SimulatedPill() else GpsPill(signal)
+            if (simulate) SimulatedPill() else if (mayLocate && locationOn) GpsPill(GpsSignal.from(preview.accuracy))
         }
+        LocateButton(
+            locate,
+            onClick = {
+                when (locate) {
+                    LocateState.NO_PERMISSION -> askAgain++
+                    LocateState.LOCATION_OFF -> context.openLocationSettings()
+                    // While searching the map goes to the last known place, and to the fix once it comes.
+                    LocateState.SEARCHING, LocateState.READY -> mapState.recenter()
+                }
+            },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = sheetHeight + 16.dp),
+        )
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                // Large text makes the sheet scroll instead of covering the map and the buttons above it.
+                .heightIn(max = maxHeight * 0.75f)
+                .onSizeChanged { sheetHeight = with(density) { it.height.toDp() } }
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                 .background(c.background)
                 .navigationBarsPadding()
@@ -213,18 +233,28 @@ private fun PreStart(vm: RecordViewModel, sport: Sport, simulate: Boolean, autoP
         ) {
             AnimatedContent(permissionsDone, label = "gate", transitionSpec = { fadeIn() togetherWith fadeOut(MasarMotion.exit()) }) { ok ->
                 if (!ok) {
-                    PermissionFlow(onComplete = { permissionsDone = true }, includeOptional = true)
+                    PermissionFlow(onComplete = { permissionsDone = true }, includeOptional = true, askLocation = askAgain)
                 } else {
-                    Column(Modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (!simulate && !locationOn) {
-                            LocationOffNotice(Modifier.padding(bottom = 20.dp))
-                        }
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(stringResource(R.string.record_ready_title), style = MaterialTheme.typography.titleLarge, color = c.onBackground, modifier = Modifier.fillMaxWidth().semantics { heading() })
-                        Spacer(Modifier.height(16.dp))
+                        when {
+                            simulate -> Notice(
+                                stringResource(R.string.record_simulated_on), Modifier.padding(top = 12.dp),
+                                stringResource(R.string.record_use_real_gps), onAction = { vm.useRealGps() },
+                            )
+                            !locationOn -> SignalNotice(SignalHint.LOCATION_OFF, Modifier.padding(top = 12.dp))
+                            else -> Text(
+                                stringResource(startHint(ready, preview.accuracy, rememberSearchTime(ready)).text),
+                                // Always two lines, or the sheet and the map would jump when the signal comes.
+                                style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceMuted, minLines = 2,
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("start-hint"),
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
                         SportSelector(sport, vm::setSport, Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(24.dp))
-                        StartButton(sport, ready = signal != GpsSignal.NONE) { vm.start(sport) }
                         Spacer(Modifier.height(16.dp))
+                        StartButton(sport, ready = ready) { vm.start(sport) }
+                        Spacer(Modifier.height(12.dp))
                         AutoPauseChip(autoPause, vm::toggleAutoPause)
                     }
                 }
@@ -233,22 +263,15 @@ private fun PreStart(vm: RecordViewModel, sport: Sport, simulate: Boolean, autoP
     }
 }
 
-private fun Context.isLocationOn() = getSystemService<LocationManager>()?.let(LocationManagerCompat::isLocationEnabled) ?: true
-
-/** With the phone's location switched off no fix ever comes: say so before the run, not during it. */
+/** How long this screen has been searching, as far as [startHint] cares; starts again when a signal is lost. */
 @Composable
-private fun LocationOffNotice(modifier: Modifier) {
-    val c = MasarTheme.colors
-    val context = LocalContext.current
-    Row(
-        modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(c.surfaceRaised).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(R.string.record_location_off), style = MaterialTheme.typography.bodyMedium, color = c.onBackground, modifier = Modifier.weight(1f))
-        TextButton({ runCatching { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } }) {
-            Text(stringResource(R.string.record_location_turn_on), color = c.accentInk, style = MaterialTheme.typography.labelLarge)
-        }
+private fun rememberSearchTime(ready: Boolean): Long {
+    var searchedMs by remember(ready) { mutableLongStateOf(0L) }
+    LaunchedEffect(ready) {
+        delay(LONG_SEARCH_MS)
+        searchedMs = LONG_SEARCH_MS
     }
+    return searchedMs
 }
 
 @Composable
@@ -257,16 +280,28 @@ private fun BoxScope.TopScrim() {
     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(140.dp).background(Brush.verticalGradient(listOf(bg.copy(alpha = 0.85f), Color.Transparent))))
 }
 
+/** Keeps the words among the controls readable over street names. */
+@Composable
+private fun BoxScope.BottomScrim(height: Dp) {
+    val bg = MasarTheme.colors.background
+    Box(
+        Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            .background(Brush.verticalGradient(0f to Color.Transparent, 0.35f to bg.copy(alpha = 0.88f), 1f to bg.copy(alpha = 0.92f)))
+            .navigationBarsPadding().height(height),
+    )
+}
+
 @Composable
 private fun SimulatedPill() {
     val c = MasarTheme.colors
     Row(
-        Modifier.clip(CircleShape).background(c.surfaceRaised).padding(horizontal = 12.dp, vertical = 8.dp),
+        // Loud on purpose: nobody may take a made-up route for their own.
+        Modifier.clip(CircleShape).background(c.danger).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Route, null, tint = c.accentInk, modifier = Modifier.size(16.dp))
+        Icon(Icons.Rounded.Route, null, tint = c.background, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text(stringResource(R.string.record_simulated), style = MaterialTheme.typography.labelMedium, color = c.onBackground)
+        Text(stringResource(R.string.record_simulated), style = MaterialTheme.typography.labelMedium, color = c.background)
     }
 }
 
@@ -329,7 +364,7 @@ private fun AutoPauseChip(on: Boolean, onToggle: () -> Unit) {
 
 // ---------------------------------------------------------------- Live
 
-private enum class Controls { WAITING, RUNNING, PAUSED, LOCKED }
+private enum class Controls { RUNNING, PAUSED, LOCKED }
 
 private val CONTROLS_BOTTOM = 20.dp
 
@@ -345,9 +380,9 @@ private fun LiveRecording(vm: RecordViewModel, live: LiveSession, units: UnitSys
     val controls = when {
         locked -> Controls.LOCKED
         paused -> Controls.PAUSED
-        live.status == SessionStatus.ACQUIRING -> Controls.WAITING
         else -> Controls.RUNNING
     }
+    val hint = liveHint(live, rememberLocationOn())
     // Locked means locked: the system back gesture must not leave the recorder either.
     BackHandler(locked) {}
     // The paused controls are about twice as tall as the running ones, and taller still with large
@@ -367,12 +402,18 @@ private fun LiveRecording(vm: RecordViewModel, live: LiveSession, units: UnitSys
             if (map) {
                 // Collected here: the numbers view has no use for a growing list of points.
                 val route by vm.route.collectAsStateWithLifecycle()
+                val preview by vm.preview.collectAsStateWithLifecycle()
                 Box(Modifier.fillMaxSize()) {
-                    RouteMap(route, Modifier.fillMaxSize(), cameraMode = CameraMode.FOLLOW, fallbackCenter = live.lastPoint, bottomInset = cardBottom + 118.dp)
+                    RouteMap(
+                        route.points, Modifier.fillMaxSize(), cameraMode = CameraMode.FOLLOW, segments = route.runs,
+                        fallbackCenter = live.lastPoint ?: preview.location, bottomInset = cardBottom + 118.dp,
+                    )
+                    BottomScrim(cardBottom + 40.dp)
+                    if (hint != null) SignalNotice(hint, Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 72.dp))
                     MapStatsCard(live, units, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = cardBottom))
                 }
             } else {
-                StatsView(live, units, bottom = cardBottom)
+                StatsView(live, units, hint, bottom = cardBottom)
             }
         }
         if (showMap) TopScrim()
@@ -403,12 +444,6 @@ private fun LiveRecording(vm: RecordViewModel, live: LiveSession, units: UnitSys
             ) { mode ->
                 val measured = Modifier.fillMaxWidth().onSizeChanged { controlHeights[mode] = with(density) { it.height.toDp() } }
                 when (mode) {
-                    // Nothing is recorded before the first fix, so there is nothing to pause or lose.
-                    Controls.WAITING -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = measured) {
-                        CircleIconButton(Icons.Rounded.Close, stringResource(R.string.record_cancel), vm::discard, size = 92.dp, modifier = Modifier.testTag("cancel"))
-                        Spacer(Modifier.height(6.dp))
-                        Text(stringResource(R.string.record_cancel), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceMuted, modifier = Modifier.clearAndSetSemantics {})
-                    }
                     Controls.RUNNING -> Row(measured, horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         CircleIconButton(Icons.Rounded.Lock, stringResource(R.string.record_lock), { locked = true }, size = 60.dp)
                         CircleIconButton(
@@ -481,7 +516,7 @@ private fun LiveRecording(vm: RecordViewModel, live: LiveSession, units: UnitSys
 @Composable
 private fun StatusChip(live: LiveSession) {
     val c = MasarTheme.colors
-    val (color, label) = when (live.status) {
+    val (color, label) = if (live.signalLost) c.warning to stringResource(R.string.record_status_signal_lost) else when (live.status) {
         SessionStatus.RECORDING -> c.danger to stringResource(R.string.record_status_recording)
         SessionStatus.AUTO_PAUSED -> c.warning to stringResource(R.string.record_status_auto_paused)
         SessionStatus.PAUSED -> c.warning to stringResource(R.string.record_status_paused)
@@ -494,7 +529,8 @@ private fun StatusChip(live: LiveSession) {
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (live.status == SessionStatus.RECORDING && !LocalReducedMotion.current) BlinkingDot(color) else Dot(color)
+        // The clock runs in both states, and the dot says so.
+        if ((live.status == SessionStatus.RECORDING || live.status == SessionStatus.ACQUIRING) && !LocalReducedMotion.current) BlinkingDot(color) else Dot(color)
         Spacer(Modifier.width(8.dp))
         AnimatedContent(label, label = "status") {
             Text(it, style = MaterialTheme.typography.labelMedium, color = c.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -515,17 +551,23 @@ private fun BlinkingDot(color: Color) {
 private class Stat(val label: String, val value: String, val unit: String?, val accent: Color? = null, val spoken: String? = null)
 
 @Composable
-private fun StatsView(live: LiveSession, units: UnitSystem, bottom: Dp) = BoxWithConstraints(
+private fun StatsView(live: LiveSession, units: UnitSystem, hint: SignalHint?, bottom: Dp) = BoxWithConstraints(
     // Ends above the controls at their real height, and scrolls when large text needs more room.
     Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = 72.dp, bottom = bottom),
 ) {
     val c = MasarTheme.colors
     val t = MasarTheme.type
+    val roomy = maxHeight > 480.dp
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceEvenly,
     ) {
+        // Its place is kept while there is nothing to say, so the numbers don't jump when it comes and
+        // goes in the middle of a run. A short screen has no room to spare for that.
+        Box(Modifier.fillMaxWidth().heightIn(min = if (roomy) 64.dp else 0.dp), contentAlignment = Alignment.Center) {
+            if (hint != null) SignalNotice(hint)
+        }
         val distanceText = Formatters.distance(live.distanceMeters, units)
         val distanceLabel = stringResource(DsR.string.metric_distance)
         BoxWithConstraints(Modifier.fillMaxWidth().testTag("hero-distance"), contentAlignment = Alignment.Center) {
@@ -647,7 +689,7 @@ fun LiveSessionBar(live: LiveSession, units: UnitSystem, onClick: () -> Unit, mo
         Spacer(Modifier.width(10.dp))
         // The bar opens the recorder; it shows the state in words and a chevron, never a
         // pause/play glyph that looks like a button doing the opposite.
-        val state = when (live.status) {
+        val state = if (live.signalLost) R.string.record_status_signal_lost else when (live.status) {
             SessionStatus.PAUSED -> R.string.record_status_paused
             SessionStatus.AUTO_PAUSED -> R.string.record_auto_paused_short
             SessionStatus.ACQUIRING -> R.string.record_status_acquiring

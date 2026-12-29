@@ -17,7 +17,7 @@ internal fun WorkoutEntity.toModel() = Workout(
     elevationLoss = elevationLoss, maxSpeed = maxSpeed, averageHeartRate = averageHeartRate,
     maxHeartRate = maxHeartRate, calories = calories, averageCadence = averageCadence, polyline = polyline,
     splits = runCatching { MasarJson.decodeFromString(splitList, splitsJson) }.getOrDefault(emptyList()),
-    source = source, healthConnectId = healthConnectId,
+    source = source, healthConnectId = healthConnectId, waitedMs = waitedMs,
 )
 
 internal fun Workout.toEntity() = WorkoutEntity(
@@ -25,7 +25,7 @@ internal fun Workout.toEntity() = WorkoutEntity(
     movingTimeMs = movingTimeMs, distanceMeters = distanceMeters, elevationGain = elevationGain,
     elevationLoss = elevationLoss, maxSpeed = maxSpeed, averageHeartRate = averageHeartRate,
     maxHeartRate = maxHeartRate, calories = calories, averageCadence = averageCadence, polyline = polyline,
-    splitsJson = MasarJson.encodeToString(splitList, splits), source = source, healthConnectId = healthConnectId,
+    splitsJson = MasarJson.encodeToString(splitList, splits), source = source, healthConnectId = healthConnectId, waitedMs = waitedMs,
 )
 
 internal fun TrackPointEntity.toModel() = TrackPoint(timeMs, latitude, longitude, altitude, distance, speed, heartRate, segment)

@@ -114,6 +114,7 @@ import kotlinx.coroutines.launch
 class SettingsViewModel @Inject constructor(private val repo: SettingsRepository, val health: HealthConnectManager) : ViewModel() {
     /** Null until read: drawing the defaults first made every switch slide into place on opening. */
     val settings: StateFlow<UserSettings?> = repo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val simulationAllowed: Boolean get() = repo.simulationAllowed
     private val _hcGranted = MutableStateFlow(false)
     val hcGranted = _hcGranted.asStateFlow()
 
@@ -199,7 +200,8 @@ fun SettingsScreen(onBack: () -> Unit, onPrivacy: () -> Unit, versionName: Strin
                 Segmented(stringResource(R.string.gps_mode), listOf(GpsMode.PRECISE to stringResource(R.string.gps_precise), GpsMode.BALANCED to stringResource(R.string.gps_balanced)), s.gpsMode, vm::setGps, stringResource(R.string.gps_help))
                 SwitchRow(stringResource(R.string.auto_pause), stringResource(R.string.auto_pause_help), s.autoPause, vm::setAutoPause)
                 SwitchRow(stringResource(R.string.announce), stringResource(R.string.announce_help), s.announceSplits, vm::setAnnounce)
-                SwitchRow(stringResource(R.string.simulate), stringResource(R.string.simulate_help), s.simulateGps, vm::setSimulate, Modifier.testTag("simulate-switch"))
+                // A release has no simulator: someone who turned it on by mistake recorded a run in a city they were not in.
+                if (vm.simulationAllowed) SwitchRow(stringResource(R.string.simulate), stringResource(R.string.simulate_help), s.simulateGps, vm::setSimulate, Modifier.testTag("simulate-switch"))
             }
 
             Section(stringResource(R.string.section_health)) {

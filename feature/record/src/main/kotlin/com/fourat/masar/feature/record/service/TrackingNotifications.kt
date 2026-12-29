@@ -60,7 +60,7 @@ internal object TrackingNotifications {
                 else -> DsR.string.unit_mph
             },
         )
-        val ticking = s.status == SessionStatus.RECORDING
+        val ticking = s.status == SessionStatus.RECORDING || s.status == SessionStatus.ACQUIRING
         val text = when (s.status) {
             SessionStatus.PAUSED -> context.getString(R.string.notif_paused) + " · " + Formatters.duration(s.movingTimeMs)
             SessionStatus.AUTO_PAUSED -> context.getString(R.string.record_status_auto_paused) + " · " + Formatters.duration(s.movingTimeMs)
