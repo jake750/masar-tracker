@@ -6,9 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -155,10 +153,10 @@ fun MasarNavHost(
         NavHost(
             nav,
             startDestination = if (onboardingDone) Routes.HOME else Routes.ONBOARDING,
-            enterTransition = { fadeIn(MasarMotion.appear()) + scaleIn(MasarMotion.soft(), initialScale = 0.98f) },
-            exitTransition = { fadeOut(MasarMotion.exit()) },
-            popEnterTransition = { fadeIn(MasarMotion.appear()) },
-            popExitTransition = { fadeOut(MasarMotion.exit()) + scaleOut(MasarMotion.exit(), targetScale = 0.98f) },
+            enterTransition = { fadeIn(MasarMotion.enterScreen()) + scaleIn(MasarMotion.enterScreen(), initialScale = 0.98f) },
+            exitTransition = { fadeOut(MasarMotion.leaveScreen()) },
+            popEnterTransition = { fadeIn(MasarMotion.enterScreen()) },
+            popExitTransition = { fadeOut(MasarMotion.leaveScreen()) },
         ) {
             composable(Routes.ONBOARDING) {
                 OnboardingScreen(
@@ -196,8 +194,7 @@ fun MasarNavHost(
                     navArgument("auto") { type = NavType.BoolType; defaultValue = false },
                     navArgument("sport") { type = NavType.StringType; nullable = true; defaultValue = null },
                 ),
-                enterTransition = { slideInVertically(MasarMotion.soft()) { it / 3 } + fadeIn(MasarMotion.appear()) },
-                popExitTransition = { slideOutVertically(MasarMotion.exit()) { it / 3 } + fadeOut(MasarMotion.exit()) },
+                enterTransition = { slideInVertically(MasarMotion.enterScreen()) { it / 8 } + fadeIn(MasarMotion.enterScreen()) },
             ) { e ->
                 RecordScreen(
                     onClose = { nav.close(e) },
@@ -221,7 +218,7 @@ fun MasarNavHost(
             AnimatedVisibility(
                 live.isActive && route != Routes.RECORD,
                 enter = slideInVertically(MasarMotion.bounceOffset) { it } + fadeIn(),
-                exit = slideOutVertically(MasarMotion.exit()) { it } + fadeOut(MasarMotion.exit()),
+                exit = fadeOut(MasarMotion.leaveScreen()),
             ) {
                 LiveSessionBar(
                     live, MasarTheme.units, onClick = { nav.open(Routes.record()) },
@@ -230,8 +227,9 @@ fun MasarNavHost(
             }
             AnimatedVisibility(
                 showBar,
-                enter = slideInVertically(MasarMotion.soft()) { it } + fadeIn(),
-                exit = slideOutVertically(MasarMotion.exit()) { it } + fadeOut(MasarMotion.exit()),
+                enter = fadeIn(MasarMotion.enterScreen()),
+                // Gone with the screen it belongs to, never left standing on the next one.
+                exit = fadeOut(MasarMotion.leaveScreen()),
             ) {
                 BottomBar(tabs, route, recording = live.isActive, onTab = { nav.navigateTab(it) }, onRecord = { nav.open(Routes.record()) })
             }

@@ -7,6 +7,7 @@ import android.provider.Settings
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -29,6 +30,9 @@ import androidx.compose.ui.unit.IntOffset
  * - exit: things leaving (anticipates, about 30% faster than the entrance)
  * - press: tap feedback (squash to 0.94, spring back)
  * - appear: a new screen fading in (short, so it can be read at once)
+ *
+ * Whole screens never cross-fade: the old one is gone ([leaveScreen]) before the new one comes in
+ * ([enterScreen]), or for a moment both are drawn on top of each other.
  */
 object MasarMotion {
     const val STAGGER_MS = 50L
@@ -43,6 +47,11 @@ object MasarMotion {
     fun <T> exit(): FiniteAnimationSpec<T> = tween(durationMillis = 200, easing = AnticipateEasing)
     fun <T> press(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.5f, stiffness = 900f)
     fun <T> appear(): FiniteAnimationSpec<T> = tween(durationMillis = 220, easing = EmphasizedDecel)
+
+    /** The old screen, and the bars that do not belong to the new one. */
+    fun <T> leaveScreen(): FiniteAnimationSpec<T> = tween(durationMillis = LEAVE_SCREEN_MS, easing = LinearEasing)
+    fun <T> enterScreen(): FiniteAnimationSpec<T> = tween(durationMillis = 200, delayMillis = LEAVE_SCREEN_MS, easing = EmphasizedDecel)
+    private const val LEAVE_SCREEN_MS = 80
     val bounceOffset: FiniteAnimationSpec<IntOffset> = spring(dampingRatio = 0.7f, stiffness = 400f)
 }
 

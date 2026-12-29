@@ -1,16 +1,8 @@
 package com.fourat.masar.core.designsystem.component
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,7 +34,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,10 +44,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -69,6 +63,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -109,37 +104,34 @@ fun MasarCard(
 }
 
 /**
- * A number that rolls: each character that changes slides up and out while the new one slides
- * in, like a split-flap board. Characters that stay the same do not move, so a ticking clock only
- * animates its seconds. Reduced motion turns this into a plain swap.
+ * A number that ticks: a digit that changes rises the last few pixels into place. The new digit is
+ * whole and at full strength from its first frame and the old one is already gone, because these
+ * numbers are read at a glance on the run: at no moment may a digit be cut, faded or doubled.
+ * Reduced motion turns this into a plain swap.
  */
 @Composable
 fun RollingNumber(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier, description: String = text) {
-    val reduced = LocalReducedMotion.current
     // Numbers read left to right in Arabic too: lay the digit slots out LTR so "5.05" never flips.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(modifier.clearAndSetSemantics { contentDescription = description }) {
-            text.forEachIndexed { i, ch ->
-                AnimatedContent(
-                    targetState = ch,
-                    // Each digit rolls inside its own slot: clipped, short and without overshoot,
-                    // because a number you read at a glance must never show two values at once.
-                    modifier = Modifier.clipToBounds(),
-                    transitionSpec = {
-                        if (reduced || !initialState.isDigit() || !targetState.isDigit()) {
-                            ContentTransform(fadeIn(tween(120)), fadeOut(tween(90)), sizeTransform = SizeTransform(clip = true))
-                        } else {
-                            (slideInVertically(tween(220, easing = MasarMotion.EmphasizedDecel)) { it } + fadeIn(tween(160)))
-                                .togetherWith(slideOutVertically(tween(180, easing = MasarMotion.EmphasizedDecel)) { -it } + fadeOut(tween(120)))
-                                .using(SizeTransform(clip = true))
-                        }
-                    },
-                    label = "digit$i",
-                ) { c -> Text(c.toString(), style = style, color = color) }
-            }
+            text.forEachIndexed { i, ch -> key(i) { RollingChar(ch, style, color) } }
         }
     }
 }
+
+@Composable
+private fun RollingChar(ch: Char, style: TextStyle, color: Color) {
+    val reduced = LocalReducedMotion.current
+    // What this slot showed before; null when the slot itself is new, which needs no motion.
+    val before = remember { arrayOfNulls<Char>(1) }
+    val rise = remember(ch) { Animatable(if (before[0]?.isDigit() == true && ch.isDigit() && !reduced) 1f else 0f) }
+    SideEffect { before[0] = ch }
+    LaunchedEffect(ch) { if (rise.value > 0f) rise.animateTo(0f, tween(ROLL_MS, easing = MasarMotion.EmphasizedDecel)) }
+    Text(ch.toString(), style = style, color = color, modifier = Modifier.graphicsLayer { translationY = size.height * ROLL_SHARE * rise.value })
+}
+
+private const val ROLL_MS = 200
+private const val ROLL_SHARE = 0.08f
 
 /** A labelled metric: small label on top, big tabular number, unit trailing. */
 @Composable
@@ -168,7 +160,8 @@ fun MetricBlock(
             if (rolling) {
                 RollingNumber(value, valueStyle, c.onBackground, description = spoken)
             } else {
-                Text(numerals(value), style = valueStyle, color = c.onBackground, modifier = Modifier.semantics { contentDescription = spoken })
+                // Always left to right: "–:––" has no digit that would keep it so in Arabic.
+                Text(numerals(value), style = valueStyle.copy(textDirection = TextDirection.Ltr), color = c.onBackground, modifier = Modifier.semantics { contentDescription = spoken })
             }
             if (unit != null) {
                 Spacer(Modifier.width(4.dp))
