@@ -61,7 +61,7 @@ Built autonomously; each choice below was made without a check-in, so the reason
 ## Found on the emulator (2026-12-17)
 - **Time never runs backwards in the engine.** A restored session starts with an empty Kalman filter, so the filter's own out-of-order check had nothing to compare with. A sped-up simulation restarted its clock behind the checkpoint and rewound moving time (a "fastest 1 km in 0:00" record appeared). The engine now refuses any fix not newer than its last committed point, and the simulator resumes from the checkpoint time. Real GPS can deliver late batched fixes too, so the guard stays for both.
 - **Numbers are laid out LTR with Western digits in Arabic.** Rolling digits sit in their own LTR row, and string templates take `%s` with Kotlin-formatted numbers, so "5.05" never flips or switches digit sets between screens.
-- **Rolling numbers are clipped and short (220 ms, no overshoot).** At a glance a number must never show two values at once; the bouncy overshoot stays on buttons and sheets.
+- **Rolling numbers are clipped and short (220 ms, no overshoot)** (replaced on 2026-12-29, see the end). At a glance a number must never show two values at once; the bouncy overshoot stays on buttons and sheets.
 - **String keys are unique per module.** Android merges resources by name, so two modules both defining `empty_title` silently showed the wrong text on one screen.
 
 ## Independent review fixes (2026-12-17)
@@ -134,3 +134,32 @@ An outside review drove the compiled engine with field scenarios (multipath burs
 - **Only English and Arabic resources are packaged,** and the bundle keeps both on every phone, or the language switch would have nothing to switch to.
 - **Baseline profile written by hand** (all of Masar's own code). Its effect on start-up has not been measured: that needs a device.
 - **MapLibre's keep rules were left alone.** They hold back shrinking, but a mistake there shows only on a device.
+
+## First outside user (2026-12-29)
+
+Six reports from the first person outside the project who recorded a walk with Masar, in another country and with a weak connection. Three could be reproduced on the emulator with version 1.2.0 (two screens drawn over each other, the late clock, the cut digits); the rest was traced in the code and its history.
+
+**Starting a recording**
+- **The clock starts with the tap on Start, not with the first fix.** Until now the engine waited for a fix of 40 m or better, so with airplane mode on and a silent GPS the screen stood at 0:00 with only a Cancel button. Now time runs at once, the screen says it is waiting for GPS, pause and finish work, and distance begins with the first good fix.
+- **The time before the first fix counts in moving time, not in the average.** Nobody knows how far that stretch was, so it would make every pace look slower than it was. It is stored with the workout (`waitedMs`, database version 2) and named under the summary when it is 10 s or more.
+- **Two sources, one stream.** Google's fused provider and the phone's own `GPS_PROVIDER` are listened to together; `ProviderChooser` uses the platform's fixes when the fused provider is silent or absent, and never mixes both, which would add zig-zag. A phone without Google services can record.
+- **The search starts when the start screen opens** and goes on without a break through Start. A cold receiver without internet still needs minutes for its first fix (it has to receive the orbits from the satellites); the app can't shorten that, so it says so after 30 s.
+- **After a restart the clock goes on at once.** Fixes from before the restart are refused: on the emulator an old position handed over by Android had put minutes on the clock that nobody ran.
+
+**Where the map starts**
+- **No made-up place, ever.** Up to 1.1.2 the start map fell back to the simulator's start in Tunis when no position was known. It now shows the last known position or the whole world.
+- **The GPS simulator exists only in debug builds.** The switch used to stand in Settings for everyone, and settings travel with a backup. A release ignores a switch left on by an older version, closes a simulated session left behind instead of continuing it, and no intent can start one. In debug builds the pill is red and "Use real GPS" is one tap away; simulated workouts carry a badge in the list.
+- **A locate button on the start map** with one state each for searching, found, no permission and location switched off. The last two lead to the permission or the system switch.
+- **The map style is kept on the phone** and the map tries again by itself (after 5 s, then up to every minute), so streets appear when the network comes back. Without network the route is drawn on a plain ground.
+
+**The gap in the route**
+- **A gap in the line was a pause or an outage of more than a minute;** its distance was never counted, but nothing said so. A lost signal inside a stretch was drawn as if it had been walked, although only the straight line was known. Both are now thin dashed lines (`trackRuns`, `trackGaps`; lost means at least 20 s and 40 m between two fixes), and the summary says which kind is counted: the straight line across a lost signal, nothing across a pause. No distance is invented.
+
+**Screens and numbers**
+- **The old screen leaves before the new one enters.** Both used to be drawn over each other for most of the change, with the bottom bar on top. The old one now fades in 80 ms, together with its bar, and only then does the new one appear.
+- **A digit is replaced, not rolled.** The clipped roll showed a cut digit for a few frames each second. The new digit is there whole from the first frame and only rises by 8 % of its height.
+- **Messages about the signal have a place of their own,** so the numbers don't jump when one comes or goes.
+
+**Known limits**
+- Real reception, the time to a first fix and the platform provider on a phone without Google services have been tried only with test fixes on an emulator.
+- Simulated workouts recorded with an older version stay in the history and in the totals; they can be deleted.
